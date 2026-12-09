@@ -2,7 +2,7 @@ import { Check, Flag, Sparkles } from 'lucide-react'
 import type { NodeProgress, SkillNode } from '../../domain'
 import { branchIcons } from './presentation'
 
-const RING_R = 25
+const RING_R = 26
 const RING_C = 2 * Math.PI * RING_R
 
 export function NodeCard({
@@ -25,10 +25,10 @@ export function NodeCard({
   onHover: (id: string | null) => void
 }) {
   const Icon = branchIcons[node.branchId]
-  const stepCount = progress?.steps?.filter(Boolean).length ?? 0
-  const isEntry = Boolean(node.entryGuide)
-  const unlocked = Boolean(progress?.unlocked)
-  const ratio = unlocked ? 1 : isEntry ? stepCount / 5 : 0
+  const status = progress?.status ?? 'idle'
+  const mastered = status === 'mastered'
+  const learning = status === 'learning'
+  const ratio = mastered ? 1 : learning ? 0.52 : 0
   const dashOffset = RING_C * (1 - ratio)
 
   return (
@@ -39,8 +39,8 @@ export function NodeCard({
         dim ? 'dim' : '',
         frontier ? 'frontier' : '',
         highlight ? 'highlight' : '',
-        unlocked ? 'unlocked' : '',
-        isEntry ? 'entry' : '',
+        learning ? 'learning' : '',
+        mastered ? 'unlocked' : '',
         pinned ? 'pinned' : '',
       ]
         .filter(Boolean)
@@ -58,18 +58,18 @@ export function NodeCard({
       )}
       {!pinned && frontier && (
         <span className="node-ribbon ribbon-next">
-          <Sparkles size={10} /> 下一步
+          <Sparkles size={10} /> 眼前可看
         </span>
       )}
 
       <span className="node-gem">
-        <svg className="gem-ring" viewBox="0 0 58 58" aria-hidden="true">
-          <circle className="ring-track" cx="29" cy="29" r={RING_R} />
+        <svg className="gem-ring" viewBox="0 0 60 60" aria-hidden="true">
+          <circle className="ring-track" cx="30" cy="30" r={RING_R} />
           {ratio > 0 && (
             <circle
               className="ring-fill"
-              cx="29"
-              cy="29"
+              cx="30"
+              cy="30"
               r={RING_R}
               strokeDasharray={RING_C}
               strokeDashoffset={dashOffset}
@@ -77,7 +77,7 @@ export function NodeCard({
           )}
         </svg>
         <span className="gem-core">
-          {unlocked ? <Check size={20} strokeWidth={2.6} /> : <Icon size={19} strokeWidth={1.9} />}
+          {mastered ? <Check size={20} strokeWidth={2.6} /> : <Icon size={20} strokeWidth={1.9} />}
         </span>
         <span className="gem-tier">T{node.tier}</span>
       </span>
@@ -85,7 +85,7 @@ export function NodeCard({
       <span className="node-label">{node.name}</span>
 
       <span className="node-caption">
-        {unlocked ? '已点亮' : isEntry ? `探索 ${stepCount}/5` : '待解锁'}
+        {mastered ? '已掌握' : learning ? '在练' : progress?.note ? '有笔记' : '未接触'}
       </span>
     </button>
   )

@@ -1,39 +1,41 @@
-# Life RPG · 客户端修业技能树
+# Life RPG · 日光成长地图 (v0.4)
 
-v0.3 是面向客户端与 Android 工程师的职业路径导航器。六个职业章节对应不同的责任范围，六条能力分支包含 38 个节点。选择一个章节或技能作为北极星目标，即可看到完整前置路径、剩余节点和当前能推进的下一步。
+一款轻量、无压力、可视化导航的个人成长 Web 应用。当前版本聚焦 **客户端工程师成长技能树**，采用暖白日光手账与圆形徽章星图质感。
 
-## 使用
+- **在线体验**：https://kokoirin.github.io/life-rpg/
 
-1. 在顶部选择职业章节，或打开技能节点并点击「设为目标目的地」。点击建议即可进入下一步。
-2. 在全景图中悬停或用键盘聚焦节点，查看直接依赖关系。窄屏默认使用单分支视图，抽屉中的前置与后续节点可跨分支跳转。
-3. 七个入口各有五项练习和三份官方资料。完成 P0–P4 后，用至少八个字记录交付物、复测结果或具体收获，即可点亮 T1。
-4. T2–T4 可用既有项目证据直接点亮。撤销点亮会保留证据和步骤。取消已点亮入口的任一步骤也会撤销该入口的点亮状态。
-5. 在「存档管理」中导出、导入 JSON 或重置。进度、证据及目标只保存在当前浏览器。导入成功会替换当前进度，导入失败会保留原存档。
+## 核心特性 (v0.4)
 
-## 本地运行
+- **5 阶段远景旅途**：`站稳脚跟 → 独当一面 → 驾驭复杂 → 架构破局 → 引领方向`，点选任意向往的阶段即可展开目的地明信片并高亮沿途路线。
+- **5 条实用方向 × 20 枚圆形技能徽章**：`语言与异步`、`UI 与交互`、`数据与稳定`、`架构与多端`、`效率与杠杆`，覆盖 `T1～T4` 四层进阶与真实前置依赖连线。
+- **零压力三档状态切换**：点开任意徽章即可一键切换 `未接触 / 在练 / 已掌握`，并支持完全可选的随手小记（最多 500 字），无强制打卡和作业门槛。
+- **纯本地存档与 JSON 导入导出**：所有个人进度仅保存在浏览器本地（`schemaVersion: 4`），公开仓库不含任何个人隐私数据。
 
-```sh
-npm ci
+## 技术栈与分层架构
+
+- **框架与构建**：Vite 6 + React 19 + TypeScript (strict) + Tailwind CSS v4
+- **状态与存档**：Zustand + 版本化 `localStorage` 持久化
+- **工程门禁**：ESLint 10 + Prettier + TypeScript + Vitest + GitHub Actions 自动部署
+
+```text
+src/
+├── domain/          # 纯 TypeScript 领域层（20 节点目录、DAG 环路校验与导航算法、存档校验；零 React/DOM 依赖）
+├── store/           # Zustand 状态管理与版本化持久化
+├── components/      # 通用基础组件（Modal、ProgressBar、Toast）
+├── features/        # 业务视图模块（header、chapters、tree、detail、settings）
+└── App.tsx          # 顶层布局编排
+```
+
+## 本地运行与校验
+
+```bash
+npm install
 npm run dev
 ```
 
-`npm run build` 生成用于 GitHub Pages 项目路径 `/life-rpg/` 的静态文件。`npm run preview` 可预览生产构建。
+全部工程质量门禁：
 
-## 工程结构
-
-| 路径 | 职责 |
-| --- | --- |
-| `src/domain/` | 纯 TypeScript 目录、依赖图、路径推荐、证据规则和 JSON 验证 |
-| `src/store/useSkillTreeStore.ts` | Zustand 动作及版本 3 持久化，只持久化业务存档 |
-| `src/components/` | 对话框、进度条和通知 |
-| `src/features/` | 顶栏、章节、图谱、节点详情及存档管理 |
-
-存档键为 `life-rpg-skill-tree-v3`，JSON 含 `schemaVersion: 3`、`progress` 和 `destination`。旧版本或损坏的本地数据会回退到空进度。已触及分支根据已勾步骤、证据或点亮状态计算。当前章节取首个尚未点亮全部目标的章节，全部完成后显示最终章。
-
-## 验证
-
-```sh
-npm run format
+```bash
 npm run lint
 npm run format:check
 npm run typecheck

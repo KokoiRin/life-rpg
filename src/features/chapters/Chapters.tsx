@@ -5,36 +5,33 @@ import {
   Flag,
   Layers3,
   Mountain,
-  Route,
-  ScanLine,
   Sparkles,
   Telescope,
   Waypoints,
   X,
 } from 'lucide-react'
-import { chapters, nodes, type Chapter, type NavigationPlan, type SaveData } from '../../domain'
+import { nodes, stages, type CareerStage, type NavigationPlan, type SaveData } from '../../domain'
 import { useSkillTreeStore } from '../../store/useSkillTreeStore'
 import { ProgressBar } from '../../components/ProgressBar'
 import { Terrain } from './Terrain'
 
-const icons = [Compass, Layers3, Flag, Waypoints, ScanLine, Mountain]
+const icons = [Compass, Layers3, Waypoints, Flag, Mountain]
 
 export function Chapters({
   save,
   plan,
-  activeChapter,
+  activeStage,
   onOpen,
 }: {
   save: SaveData
   plan: NavigationPlan
-  activeChapter?: Chapter
+  activeStage?: CareerStage
   onOpen: (id: string) => void
 }) {
   const pin = useSkillTreeStore((s) => s.pinDestination)
   const clear = useSkillTreeStore((s) => s.clearDestination)
   const target = save.destination
-  const chapter =
-    target?.kind === 'chapter' ? chapters.find((c) => c.id === target.chapterId) : undefined
+  const stage = target?.kind === 'stage' ? stages.find((s) => s.id === target.stageId) : undefined
   const node = target?.kind === 'node' ? nodes.find((n) => n.id === target.nodeId) : undefined
 
   return (
@@ -46,7 +43,7 @@ export function Chapters({
           </span>
           <h1 id="vision-heading">点一个向往的远方，慢慢走过去</h1>
           <p>
-            这里不是催着你打卡的待办表。挑一个你想成为的工程师阶段，地图会自动点亮沿途要经过的几站——一次只走一步就够了。
+            挑一个你向往的阶段，地图会轻柔点亮沿途要经过的几站——随时标记“在练”或“已掌握”，按自己的节奏走就好。
           </p>
         </div>
         <div className="hero-art">
@@ -55,7 +52,7 @@ export function Chapters({
       </div>
 
       <div className="trail-scroll">
-        <div className="trail-board">
+        <div className="trail-board trail-five">
           <svg
             className="trail-line"
             viewBox="0 0 1000 32"
@@ -63,7 +60,7 @@ export function Chapters({
             aria-hidden="true"
           >
             <path
-              d="M 0 18 Q 100 4, 200 18 T 400 18 T 600 18 T 800 18 T 1000 18"
+              d="M 0 18 Q 125 4, 250 18 T 500 18 T 750 18 T 1000 18"
               fill="none"
               stroke="#d5cbb8"
               strokeWidth="2.5"
@@ -71,15 +68,17 @@ export function Chapters({
               strokeLinecap="round"
             />
           </svg>
-          {chapters.map((c, i) => {
+          {stages.map((s, i) => {
             const Icon = icons[i]
-            const selected = chapter?.id === c.id
-            const earned = c.targetNodeIds.filter((id) => save.progress[id]?.unlocked).length
-            const complete = earned === c.targetNodeIds.length
-            const isCurrent = activeChapter?.id === c.id
+            const selected = stage?.id === s.id
+            const mastered = s.targetNodeIds.filter(
+              (id) => save.progress[id]?.status === 'mastered',
+            ).length
+            const complete = mastered === s.targetNodeIds.length
+            const isCurrent = activeStage?.id === s.id
             return (
               <button
-                key={c.id}
+                key={s.id}
                 aria-pressed={selected}
                 aria-current={isCurrent ? 'step' : undefined}
                 className={[
@@ -90,20 +89,20 @@ export function Chapters({
                 ]
                   .filter(Boolean)
                   .join(' ')}
-                onClick={() => (selected ? clear() : pin({ kind: 'chapter', chapterId: c.id }))}
+                onClick={() => (selected ? clear() : pin({ kind: 'stage', stageId: s.id }))}
               >
                 <span className="chapter-medallion">
                   <Icon size={22} strokeWidth={1.9} />
                   <span className="chapter-badge">
-                    {complete ? <Check size={11} /> : `0${c.order}`}
+                    {complete ? <Check size={11} /> : `0${s.order}`}
                   </span>
                 </span>
-                <strong>{c.title}</strong>
-                <small>{c.subtitle}</small>
+                <strong>{s.title}</strong>
+                <small>{s.subtitle}</small>
                 <span className="chapter-progress">
                   <ProgressBar
-                    value={(100 * earned) / c.targetNodeIds.length}
-                    label={c.title + '目标节点进度'}
+                    value={(100 * mastered) / s.targetNodeIds.length}
+                    label={s.title + '阶段进度'}
                   />
                 </span>
               </button>
@@ -117,32 +116,19 @@ export function Chapters({
           <div className="postcard-main">
             <span className="postcard-tag">
               <Telescope size={13} />
-              当前目的地 · {chapter ? `第 0${chapter.order} 章` : '技能节点'}
+              当前目的地 · {stage ? `阶段 0${stage.order}` : '技能节点'}
             </span>
-            <h3>{chapter?.title ?? node?.name}</h3>
-            <p className="postcard-quote">
-              {chapter ? `走到这里时，你能够踏实地说：“${chapter.identityShift}”` : node?.summary}
-            </p>
-            {chapter && (
-              <div className="postcard-meta">
-                <span>
-                  <Route size={12} style={{ display: 'inline', verticalAlign: '-2px' }} />{' '}
-                  关键考验：
-                  {chapter.bossChallenge}
-                </span>
-                <span>• 收获凭证：{chapter.proofSummary}</span>
-              </div>
-            )}
+            <h3>{stage?.title ?? node?.name}</h3>
+            <p className="postcard-quote">{stage ? stage.vision : node?.summary}</p>
           </div>
           <div className="postcard-actions">
             <span className="postcard-count">
-              沿途 <b>{plan.highlightedNodeIds.size}</b> 站 · 已点亮{' '}
-              <b>{plan.highlightedNodeIds.size - plan.remainingCount}</b> · 还差{' '}
-              <b>{plan.remainingCount}</b> 站
+              沿途 <b>{plan.highlightedNodeIds.size}</b> 站 · 已掌握 <b>{plan.masteredCount}</b> ·
+              还差 <b>{plan.remainingCount}</b> 站
             </span>
             {plan.frontierNodeIds[0] ? (
               <button className="frontier-action" onClick={() => onOpen(plan.frontierNodeIds[0])}>
-                出发 · {plan.nextStepHint}
+                {plan.nextStepHint}
                 <ChevronRight size={15} />
               </button>
             ) : (

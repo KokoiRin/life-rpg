@@ -149,13 +149,13 @@
   display: grid;
   position: relative;
   isolation: isolate;
-  grid-template-columns: 62px repeat(6, minmax(0, 1fr));
-  column-gap: 12px;
+  grid-template-columns: 66px repeat(5, minmax(0, 1fr));
+  column-gap: 16px;
   align-items: stretch;
 }
 
 .map-grid.overview {
-  min-width: 1000px;
+  min-width: 880px;
 }
 
 .branch-head {
@@ -331,8 +331,8 @@
 
 .node-gem {
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: 60px;
+  height: 60px;
   display: grid;
   place-items: center;
   transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.2, 1);
@@ -349,8 +349,8 @@
 .gem-ring {
   position: absolute;
   inset: 0;
-  width: 58px;
-  height: 58px;
+  width: 60px;
+  height: 60px;
   transform: rotate(-90deg);
 }
 
@@ -360,9 +360,9 @@
   stroke-width: 3.5;
 }
 
-.skill-node.entry .ring-track {
+.skill-node.learning .ring-track {
   stroke: var(--accent-border);
-  opacity: 0.65;
+  opacity: 0.7;
 }
 
 .ring-fill {
@@ -390,10 +390,10 @@
     box-shadow 0.2s ease;
 }
 
-.skill-node.entry .gem-core {
-  background: #ffffff;
-  border-color: var(--accent-border);
-  color: var(--accent);
+.skill-node.learning .gem-core {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-deep);
   box-shadow: 0 3px 0 var(--accent-border);
 }
 
@@ -459,7 +459,8 @@
   background: rgba(251, 247, 239, 0.92);
 }
 
-.skill-node.unlocked .node-caption {
+.skill-node.unlocked .node-caption,
+.skill-node.learning .node-caption {
   color: var(--accent-deep);
   font-weight: 600;
 }

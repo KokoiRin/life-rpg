@@ -350,6 +350,11 @@ main {
   min-width: 840px;
 }
 
+.trail-board.trail-five {
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
+  min-width: 780px;
+}
+
 .trail-line {
   position: absolute;
   left: 7%;

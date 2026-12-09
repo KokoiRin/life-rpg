@@ -24,10 +24,10 @@ import { NodeCard } from './NodeCard'
 import { accent, branchIcons } from './presentation'
 
 const filters = [
-  ['all', '全部节点'],
+  ['all', '全部'],
   ['path', '只看目标路径'],
-  ['entry', '7 个启程入口'],
-  ['unlocked', '已点亮'],
+  ['learning', '在练'],
+  ['mastered', '已掌握'],
 ] as const
 
 type Filter = (typeof filters)[number][0]
@@ -63,16 +63,14 @@ export function SkillTree({
 
   const visible = useMemo(
     () =>
-      nodes.filter(
-        (n) =>
-          (!single || n.branchId === branch) &&
-          (effectiveFilter === 'all' ||
-            (effectiveFilter === 'path'
-              ? plan.highlightedNodeIds.has(n.id)
-              : effectiveFilter === 'entry'
-                ? !!n.entryGuide
-                : save.progress[n.id]?.unlocked)),
-      ),
+      nodes.filter((n) => {
+        if (single && n.branchId !== branch) return false
+        const status = save.progress[n.id]?.status ?? 'idle'
+        if (effectiveFilter === 'path') return plan.highlightedNodeIds.has(n.id)
+        if (effectiveFilter === 'learning') return status === 'learning'
+        if (effectiveFilter === 'mastered') return status === 'mastered'
+        return true
+      }),
     [single, branch, effectiveFilter, plan, save.progress],
   )
 
@@ -84,7 +82,7 @@ export function SkillTree({
       <div className="atlas-head">
         <div>
           <span className="atlas-kicker">
-            <Compass size={13} /> 6 条修业方向 · 38 枚技能徽章
+            <Compass size={13} /> 5 条实用方向 · 20 枚技能徽章
           </span>
           <h2 id="atlas-heading">技能星图</h2>
         </div>
@@ -95,7 +93,9 @@ export function SkillTree({
               <button
                 key={id}
                 disabled={id === 'path' && !save.destination}
-                title={id === 'path' && !save.destination ? '先选择章节或节点作为目标' : undefined}
+                title={
+                  id === 'path' && !save.destination ? '先选一个阶段或节点设为目标' : undefined
+                }
                 aria-pressed={id === effectiveFilter}
                 onClick={() => setFilter(id)}
               >
@@ -157,12 +157,14 @@ export function SkillTree({
             <div className="empty-map">
               <CircleDot size={24} />
               <strong>
-                {effectiveFilter === 'unlocked'
-                  ? '这里还没有点亮的徽章，先从任意一个 T1 入口开始吧'
-                  : '当前筛选下没有节点'}
+                {effectiveFilter === 'mastered'
+                  ? '还没有标记为「已掌握」的技能，点开任意一枚徽章即可切换状态'
+                  : effectiveFilter === 'learning'
+                    ? '目前没有正在练习中的技能，挑一个感兴趣的开始吧'
+                    : '当前筛选下没有节点'}
               </strong>
               <button className="tactile-btn" onClick={() => setFilter('all')}>
-                查看全部节点
+                查看全部技能
                 <ChevronRight size={14} />
               </button>
             </div>
@@ -214,19 +216,19 @@ export function SkillTree({
       <div className="atlas-foot">
         <div className="legend">
           <span>
-            <Sparkles size={13} /> 当前可出发
+            <Sparkles size={13} /> 眼前可看
           </span>
           <span>
-            <CircleDot size={13} /> 环形进度 = P0～P4 探索
+            <CircleDot size={13} /> 半环 = 在练
           </span>
           <span>
-            <CheckCircle2 size={13} /> 实心彩色 = 已用证据点亮
+            <CheckCircle2 size={13} /> 实心彩色 = 已掌握
           </span>
           <span>
-            <Route size={13} /> 彩色连线 = 前置依赖路径
+            <Route size={13} /> 彩色连线 = 前置依赖
           </span>
         </div>
-        <span className="foot-count">当前展示 {visible.length} 枚徽章</span>
+        <span className="foot-count">共展示 {visible.length} 枚徽章</span>
       </div>
     </section>
   )

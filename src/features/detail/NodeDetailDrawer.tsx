@@ -1,20 +1,26 @@
 import { useState } from 'react'
-import { ArrowUpRight, Check, ChevronRight, Circle, Flag, PinOff, Save } from 'lucide-react'
+import { Check, ChevronRight, Circle, CircleDot, Flag, PinOff, Save } from 'lucide-react'
 import { Toast } from '../../components/Toast'
 import { Modal } from '../../components/Modal'
 import {
   branches,
-  getAncestorIds,
   getDirectUnlockIds,
   nodes,
-  stepNames,
   tierDescriptions,
   tierNames,
+  type NodeStatus,
   type Progress,
   type SkillNode,
 } from '../../domain'
 import { useSkillTreeStore } from '../../store/useSkillTreeStore'
 import { accent } from '../tree/presentation'
+
+const statusOptions: { value: NodeStatus; label: string; hint: string }[] = [
+  { value: 'idle', label: '未接触', hint: '先放着' },
+  { value: 'learning', label: '在练', hint: '正在摸索' },
+  { value: 'mastered', label: '已掌握', hint: '能稳稳用起来' },
+]
+
 function JumpChips({
   ids,
   progress,
@@ -26,22 +32,32 @@ function JumpChips({
 }) {
   return (
     <div className="chips">
-      {ids.map((id) => (
-        <button
-          key={id}
-          onClick={() => onOpen(id)}
-          aria-label={
-            (progress[id]?.unlocked ? '已点亮 ' : '待点亮 ') + nodes.find((n) => n.id === id)?.name
-          }
-        >
-          {progress[id]?.unlocked ? <Check size={12} /> : <Circle size={9} />}{' '}
-          {nodes.find((n) => n.id === id)?.name}
-          <ChevronRight size={11} />
-        </button>
-      ))}
+      {ids.map((id) => {
+        const status = progress[id]?.status ?? 'idle'
+        const name = nodes.find((n) => n.id === id)?.name ?? id
+        return (
+          <button
+            key={id}
+            onClick={() => onOpen(id)}
+            className={'jump-chip chip-' + status}
+            aria-label={name}
+          >
+            {status === 'mastered' ? (
+              <Check size={12} />
+            ) : status === 'learning' ? (
+              <CircleDot size={11} />
+            ) : (
+              <Circle size={9} />
+            )}
+            {name}
+            <ChevronRight size={11} />
+          </button>
+        )
+      })}
     </div>
   )
 }
+
 export function NodeDetailDrawer({
   node,
   onClose,
@@ -55,21 +71,20 @@ export function NodeDetailDrawer({
     save,
     pinDestination,
     clearDestination,
-    toggleStep,
-    saveEvidence,
-    unlockNode,
-    undoNode,
+    setNodeStatus,
+    setNodeNote,
     toast,
     dismissToast,
   } = useSkillTreeStore()
-  const progress = save.progress[node.id],
-    branch = branches.find((b) => b.id === node.branchId)
-  const [evidence, setEvidence] = useState(progress?.evidence ?? ''),
-    [error, setError] = useState('')
-  const guide = node.entryGuide,
-    downstream = getDirectUnlockIds(node.id, nodes),
-    unfinished = [...getAncestorIds([node.id], nodes)].filter((id) => !save.progress[id]?.unlocked)
+
+  const progress = save.progress[node.id]
+  const status: NodeStatus = progress?.status ?? 'idle'
+  const branch = branches.find((b) => b.id === node.branchId)
+  const downstream = getDirectUnlockIds(node.id, nodes)
   const pinned = save.destination?.kind === 'node' && save.destination.nodeId === node.id
+  const [note, setNote] = useState(progress?.note ?? '')
+  const dirty = note.trim() !== (progress?.note ?? '')
+
   return (
     <Modal
       drawer
@@ -79,133 +94,86 @@ export function NodeDetailDrawer({
         <div className="drawer-kicker" style={accent(branch?.id ?? 'runtime')}>
           <i />
           {branch?.name}
-          <span> / </span>T{node.tier} {tierNames[node.tier]}
+          <span> / </span>T{node.tier} · {tierNames[node.tier]}
         </div>
       }
     >
-      <button
-        className={'outline-button pin-button ' + (pinned ? 'selected' : '')}
-        onClick={() =>
-          pinned ? clearDestination() : pinDestination({ kind: 'node', nodeId: node.id })
-        }
-      >
-        {pinned ? <PinOff size={14} /> : <Flag size={14} />}
-        {pinned ? '取消目标' : '设为目标目的地'}
-      </button>
+      <p className="drawer-lead">{node.summary}</p>
+      <p className="drawer-tier-note">{tierDescriptions[node.tier]}</p>
+
+      <div className="drawer-quick-row">
+        <button
+          className={'outline-button pin-button ' + (pinned ? 'selected' : '')}
+          onClick={() =>
+            pinned ? clearDestination() : pinDestination({ kind: 'node', nodeId: node.id })
+          }
+        >
+          {pinned ? <PinOff size={14} /> : <Flag size={14} />}
+          {pinned ? '取消目标聚焦' : '设为目标目的地'}
+        </button>
+      </div>
+
       <section className="detail-section">
-        <h3>能力定位与关系</h3>
-        <p>{node.summary}</p>
+        <h3>当前状态</h3>
+        <div className="status-segmented" role="group" aria-label="技能掌握状态">
+          {statusOptions.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={status === opt.value}
+              className={'status-pill status-' + opt.value}
+              onClick={() => setNodeStatus(node.id, opt.value)}
+            >
+              <strong>{opt.label}</strong>
+              <small>{opt.hint}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="detail-section">
+        <h3>在地图里的位置</h3>
         <h4>前置依赖</h4>
         {node.prerequisites.length ? (
           <JumpChips ids={node.prerequisites} progress={save.progress} onOpen={onOpen} />
         ) : (
-          <small>入口节点，可直接开始。</small>
+          <small>这是起点技能，随时可以直接开始。</small>
         )}
-        <h4>点亮后解锁</h4>
+
+        <h4>点亮后通向</h4>
         {downstream.length ? (
           <JumpChips ids={downstream} progress={save.progress} onOpen={onOpen} />
         ) : (
-          <small>已到达此条路径的终点。</small>
+          <small>已经是这条分支的高阶终点。</small>
         )}
       </section>
+
       <section className="detail-section">
         <h3>
-          推进路径 {guide && <small>{progress?.steps?.filter(Boolean).length ?? 0} / 5</small>}
+          <label htmlFor="node-note">随手小记</label>
+          <small>可选</small>
         </h3>
-        {guide ? (
-          <div className="checklist">
-            {guide.steps.map((prompt, i) => (
-              <label key={i}>
-                <input
-                  type="checkbox"
-                  checked={progress?.steps?.[i] ?? false}
-                  onChange={() => {
-                    toggleStep(node.id, i)
-                    setError('')
-                  }}
-                />
-                <span>
-                  <b>
-                    P{i} · {stepNames[i]}
-                  </b>
-                  {prompt}
-                </span>
-              </label>
-            ))}
-          </div>
-        ) : (
-          <>
-            <p>
-              T{node.tier} · {tierDescriptions[node.tier]}
-            </p>
-            {unfinished.length > 0 && (
-              <>
-                <p>还有前置能力待点亮。有项目证据时，可以直接验证当前节点。</p>
-                <JumpChips ids={unfinished} progress={save.progress} onOpen={onOpen} />
-              </>
-            )}
-          </>
-        )}
-      </section>
-      <section className="detail-section">
-        <h3>
-          <label htmlFor="proof">真实收获与证据</label>
-        </h3>
-        <p id="proof-hint">{guide?.proofCriteria ?? node.proofHint}</p>
         <textarea
-          id="proof"
-          aria-describedby={'proof-hint' + (error ? ' proof-error' : '')}
-          aria-invalid={!!error}
-          value={evidence}
-          onChange={(e) => {
-            setEvidence(e.target.value)
-            setError('')
-          }}
-          placeholder="记录交付了什么、如何验证，或附上产物链接…"
-          rows={4}
+          id="node-note"
+          value={note}
+          maxLength={500}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="想记一句心得、做过的项目或想法就写在这，不写也完全不影响点亮…"
+          rows={3}
         />
-        {error && (
-          <p role="alert" className="error" id="proof-error">
-            {error}
-          </p>
-        )}
         <div className="form-actions">
-          <button className="primary" onClick={() => setError(unlockNode(node.id, evidence) ?? '')}>
-            <Check size={15} />
-            {progress?.unlocked ? '更新证据' : '保存证据并点亮节点'}
+          <button
+            className="tactile-btn"
+            disabled={!dirty}
+            onClick={() => setNodeNote(node.id, note)}
+          >
+            <Save size={13} />
+            {dirty ? '保存小记' : '已保存'}
           </button>
-          {progress?.unlocked ? (
-            <button
-              className="text-button"
-              onClick={() => {
-                undoNode(node.id)
-                setError('')
-              }}
-            >
-              撤销点亮
-            </button>
-          ) : (
-            <button
-              className="text-button"
-              onClick={() => setError(saveEvidence(node.id, evidence) ?? '')}
-            >
-              <Save size={13} />
-              保存草稿
-            </button>
-          )}
+          <small>{note.trim().length} / 500</small>
         </div>
       </section>
-      {guide && (
-        <section className="detail-section">
-          <h3>精选参考资料</h3>
-          {guide.resources.map((r) => (
-            <a className="resource" key={r.url} href={r.url} target="_blank" rel="noreferrer">
-              {r.title}
-              <ArrowUpRight size={14} />
-            </a>
-          ))}
-        </section>
-      )}
+
       <Toast toast={toast} dismiss={dismissToast} />
     </Modal>
   )

@@ -27,7 +27,7 @@ dialog.drawer {
   max-width: 100%;
   border-radius: 26px 0 0 26px;
   border-right: 0;
-  padding: 30px;
+  padding: 30px 30px 40px;
   background:
     radial-gradient(circle at 90% 0%, rgba(254, 238, 200, 0.36), transparent 40%), #fffdf8;
   animation: slide-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
@@ -113,7 +113,104 @@ dialog.drawer .dialog-head {
 }
 
 .pin-button {
-  margin: 14px 0 6px;
+  margin: 0;
+}
+
+.drawer-lead {
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--ink);
+  margin-top: 6px;
+}
+
+.drawer-tier-note {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--subtle);
+  margin-top: 4px;
+}
+
+.drawer-quick-row {
+  margin: 16px 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.status-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.status-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 11px 8px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  box-shadow: 0 3px 0 var(--line);
+}
+
+.status-pill strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.status-pill small {
+  font-size: 11px;
+  color: var(--subtle);
+}
+
+.status-pill:hover {
+  background: #ffffff;
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.status-pill.status-idle[aria-pressed='true'] {
+  background: #ffffff;
+  border-color: var(--ink);
+  box-shadow: 0 3px 0 var(--line-strong);
+}
+
+.status-pill.status-learning[aria-pressed='true'] {
+  background: #fef6e4;
+  border-color: #eab349;
+  box-shadow: 0 3px 0 #ebd19a;
+}
+
+.status-pill.status-learning[aria-pressed='true'] strong,
+.status-pill.status-learning[aria-pressed='true'] small {
+  color: #9e6510;
+}
+
+.status-pill.status-mastered[aria-pressed='true'] {
+  background: var(--sage-soft);
+  border-color: var(--sage);
+  box-shadow: 0 3px 0 var(--sage-border);
+}
+
+.status-pill.status-mastered[aria-pressed='true'] strong,
+.status-pill.status-mastered[aria-pressed='true'] small {
+  color: var(--sage-deep);
+}
+
+.chips button.chip-mastered {
+  background: var(--sage-soft);
+  border-color: var(--sage-border);
+  color: var(--sage-deep);
+}
+
+.chips button.chip-learning {
+  background: #fef6e4;
+  border-color: #f4d28b;
+  color: #9e6510;
 }
 
 .pin-button.selected {
