@@ -14,7 +14,8 @@ export default function App() {
               Life RPG · v0.1 环境就绪
             </div>
             <h1 className="mt-3 text-2xl font-bold tracking-tight text-white">
-              {profile.name} <span className="text-base font-normal text-slate-400">/ {profile.title}</span>
+              {profile.name}{' '}
+              <span className="text-base font-normal text-slate-400">/ {profile.title}</span>
             </h1>
           </div>
 
