@@ -31,9 +31,9 @@ it('exposes a hook backed by the same initial store contract', () => {
   })
 })
 
-it('switches between all three statuses immediately and preserves notes on a specialization capstone', () => {
+it('switches between all three statuses and preserves notes on a leaf', () => {
   const { get, open } = setup()
-  const id = 'tech-owner'
+  const id = 'tech-lead'
   get().setNodeStatus(id, 'mastered')
   expect(get().save.progress).toEqual({
     [id]: { status: 'mastered', note: '', updatedAt: '2026-01-01T00:00:00.000Z' },
@@ -89,7 +89,7 @@ it('pins both destination kinds, persists data only, and clears the pinned desti
   expect(open().getState().save.destination).toEqual(stage)
   expect(get().toast?.message).toContain('目标')
 
-  const node = { kind: 'node', nodeId: 'arch-evolution' } as const
+  const node = { kind: 'node', nodeId: 'client-root' } as const
   get().pinDestination(node)
   const current = get()
   get().pinDestination({ kind: 'stage', stageId: 'missing' })
@@ -99,7 +99,7 @@ it('pins both destination kinds, persists data only, and clears the pinned desti
   expect(open().getState().toast).toBeNull()
   expect(JSON.parse(memory.get(storageKey) ?? 'null')).toEqual({
     state: { save: current.save },
-    version: 5,
+    version: 6,
   })
 
   get().clearDestination()
@@ -120,9 +120,14 @@ it('imports atomically, round-trips progress after reset, and dismisses toasts',
   expect(JSON.parse(json)).toEqual(original)
 
   expect(get().importJson('{')).toBeTruthy()
-  expect(get().importJson(JSON.stringify({ ...original, schemaVersion: 4 }))).toBeTruthy()
+  expect(get().importJson(JSON.stringify({ ...original, schemaVersion: 5 }))).toBeTruthy()
   expect(
-    get().importJson(JSON.stringify({ ...original, progress: { 'kotlin-core': {} } })),
+    get().importJson(
+      JSON.stringify({
+        ...original,
+        progress: { 'arch-evolution': { status: 'mastered', note: '' } },
+      }),
+    ),
   ).toBeTruthy()
   expect(get().save).toBe(original)
   expect(get().toast).toBe(exportToast)
@@ -141,28 +146,34 @@ it('imports atomically, round-trips progress after reset, and dismisses toasts',
 
 const persistedSave = {
   ...emptySave(),
-  progress: { 'arch-evolution': { status: 'mastered', note: '' } },
+  progress: { 'tech-lead': { status: 'mastered', note: '' } },
 } satisfies SaveData
 
 it.each([
   '{',
-  JSON.stringify({ state: { save: persistedSave }, version: 4 }),
-  JSON.stringify({ state: { save: persistedSave }, version: 6 }),
-  JSON.stringify({ state: { save: { ...persistedSave, schemaVersion: 4 } }, version: 5 }),
-  JSON.stringify({ state: { save: { ...emptySave(), progress: { bogus: {} } } }, version: 5 }),
-  JSON.stringify({ state: null, version: 5 }),
+  JSON.stringify({ state: { save: persistedSave }, version: 5 }),
+  JSON.stringify({ state: { save: persistedSave }, version: 7 }),
+  JSON.stringify({ state: { save: { ...persistedSave, schemaVersion: 5 } }, version: 6 }),
+  JSON.stringify({ state: { save: { ...emptySave(), progress: { bogus: {} } } }, version: 6 }),
+  JSON.stringify({ state: null, version: 6 }),
 ])('recovers from invalid persisted state and accepts later edits %#', (initial) => {
   const { get, open } = setup({ [storageKey]: initial })
   expect(get().save).toEqual(emptySave())
-  get().setNodeStatus('modularization', 'learning')
-  expect(open().getState().save.progress['modularization']?.status).toBe('learning')
+  get().setNodeStatus('modular', 'learning')
+  expect(open().getState().save.progress.modular?.status).toBe('learning')
 })
 
-it('starts fresh from the v5 key and leaves v4 local data intact', () => {
-  const oldKey = 'life-rpg-skill-tree-v4'
+it('starts fresh from the v6 key and leaves v5 local data intact', () => {
+  const oldKey = 'life-rpg-skill-tree-v5'
   const legacy = JSON.stringify({
-    state: { save: { ...persistedSave, schemaVersion: 4 } },
-    version: 4,
+    state: {
+      save: {
+        schemaVersion: 5,
+        destination: { kind: 'node', nodeId: 'arch-evolution' },
+        progress: { 'arch-evolution': { status: 'mastered', note: '' } },
+      },
+    },
+    version: 5,
   })
   const { get, memory } = setup({ [oldKey]: legacy })
   expect(get().save).toEqual(emptySave())

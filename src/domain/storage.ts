@@ -2,8 +2,8 @@ import { nodes, stages } from './catalog'
 import { isNodeStatus, normalizeNote } from './progress'
 import type { Destination, Progress, SaveData } from './types'
 
-export const SCHEMA_VERSION = 5
-export const storageKey = 'life-rpg-skill-tree-v5'
+export const SCHEMA_VERSION = 6
+export const storageKey = 'life-rpg-skill-tree-v6'
 
 export function emptySave(): SaveData {
   return { schemaVersion: SCHEMA_VERSION, progress: {}, destination: null }

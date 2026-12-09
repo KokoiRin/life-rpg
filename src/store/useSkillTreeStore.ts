@@ -110,7 +110,7 @@ export function createSkillTreeStore(
         version: SCHEMA_VERSION,
         storage,
         partialize: ({ save }) => ({ save }),
-        // Earlier catalogs used different node IDs, so an incompatible save starts fresh.
+        // v6 uses a separate key. An incompatible version under this key starts fresh.
         migrate: () => ({ save: emptySave() }),
         merge: (stored, current) => {
           const save =

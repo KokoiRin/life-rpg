@@ -12,7 +12,7 @@ import {
 } from '..'
 
 const example: SaveData = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   destination: { kind: 'node', nodeId: 'memory-opt' },
   progress: {
     'memory-opt': { status: 'mastered', note: '', updatedAt: '2026-01-01T00:00:00Z' },
@@ -21,11 +21,11 @@ const example: SaveData = {
   },
 }
 
-it('creates fresh defaults for the versioned v5 storage key', () => {
-  expect(SCHEMA_VERSION).toBe(5)
-  expect(storageKey).toBe('life-rpg-skill-tree-v5')
+it('creates fresh defaults for the versioned v6 storage key', () => {
+  expect(SCHEMA_VERSION).toBe(6)
+  expect(storageKey).toBe('life-rpg-skill-tree-v6')
   const save = emptySave()
-  expect(save).toEqual({ schemaVersion: 5, progress: {}, destination: null })
+  expect(save).toEqual({ schemaVersion: 6, progress: {}, destination: null })
   expect(save.progress).not.toBe(emptySave().progress)
 })
 
@@ -46,6 +46,7 @@ it.each([
   [],
   { kind: 'stage', stageId: 'stage-6' },
   { kind: 'node', nodeId: 'kotlin-core' },
+  { kind: 'node', nodeId: 'arch-evolution' },
   { kind: 'node', nodeId: '__proto__' },
   { kind: 'node', nodeId: 'kotlin', stageId: 'stage-1' },
 ])('rejects invalid destination %j', (destination) => {
@@ -75,17 +76,17 @@ it('normalizes notes on import and restore while preserving whole Unicode code p
 
 it('distinguishes malformed JSON from unsupported save versions', () => {
   expect(importSave('{')).toEqual({ ok: false, error: expect.stringContaining('JSON') })
-  for (const input of ['null', '{}', '{"schemaVersion":4}', '{"schemaVersion":6}']) {
-    expect(importSave(input)).toEqual({ ok: false, error: expect.stringContaining('v0.5') })
+  for (const input of ['null', '{}', '{"schemaVersion":5}', '{"schemaVersion":7}']) {
+    expect(importSave(input)).toEqual({ ok: false, error: expect.stringContaining('v0.6') })
   }
 })
 
 it.each([
   undefined,
   [],
-  { ...example, schemaVersion: 4 },
-  { ...example, schemaVersion: '5' },
-  { schemaVersion: 5 },
+  { ...example, schemaVersion: 5 },
+  { ...example, schemaVersion: '6' },
+  { schemaVersion: 6 },
   { ...example, progress: [] },
   { ...example, destination: { kind: 'stage', stageId: 'stage-9' } },
   { ...example, destination: { kind: 'node', nodeId: 'missing' } },

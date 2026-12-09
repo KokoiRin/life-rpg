@@ -1,34 +1,18 @@
-export type ZoneId = 'foundation' | 'delivery' | 'specialization'
+export type BranchId = 'core' | 'lang' | 'ui' | 'data' | 'arch'
 
-export type GroupId =
-  | 'lang-async'
-  | 'ui-system'
-  | 'data-device'
-  | 'dev-tooling'
-  | 'engineering'
-  | 'spec-perf'
-  | 'spec-system'
-  | 'spec-arch'
-  | 'spec-leverage'
-
-export type NodeKind = 'skill' | 'keystone' | 'capstone'
-
-export interface SkillGroup {
-  id: GroupId
-  zone: ZoneId
+export interface TreeBranch {
+  id: BranchId
   name: string
-  tagline: string
   color: string
 }
 
 export interface SkillNode {
   id: string
-  groupId: GroupId
-  zone: ZoneId
-  kind: NodeKind
+  branchId: BranchId
+  parentId: string | null
+  relatedIds: string[]
   name: string
   summary: string
-  prerequisites: string[]
 }
 
 export interface CareerStage {
@@ -54,7 +38,7 @@ export interface NodeProgress {
 export type Progress = Partial<Record<string, NodeProgress>>
 
 export interface SaveData {
-  schemaVersion: 5
+  schemaVersion: 6
   progress: Progress
   destination: Destination
 }
