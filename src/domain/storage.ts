@@ -1,12 +1,13 @@
-import { nodes, stages } from './catalog'
-import { isNodeStatus, normalizeNote } from './progress'
-import type { Destination, Progress, SaveData } from './types'
+import { nodes, targetProfiles } from './catalog'
+import { isSkillLevel, normalizeNote } from './progress'
+import type { Progress, SaveData } from './types'
 
-export const SCHEMA_VERSION = 6
-export const storageKey = 'life-rpg-skill-tree-v6'
+export const SCHEMA_VERSION = 7
+export const storageKey = 'life-rpg-skill-tree-v7'
+export const defaultTargetProfileId = 'solid-ic'
 
 export function emptySave(): SaveData {
-  return { schemaVersion: SCHEMA_VERSION, progress: {}, destination: null }
+  return { schemaVersion: SCHEMA_VERSION, targetProfileId: defaultTargetProfileId, progress: {} }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -17,17 +18,8 @@ function hasOnlyKeys(value: Record<string, unknown>, keys: string[]): boolean {
   return Object.keys(value).every((key) => keys.includes(key))
 }
 
-export function validDestination(value: unknown): value is Destination {
-  if (value === null) return true
-  if (!isRecord(value)) return false
-  return (
-    (value.kind === 'node' &&
-      hasOnlyKeys(value, ['kind', 'nodeId']) &&
-      nodes.some((node) => node.id === value.nodeId)) ||
-    (value.kind === 'stage' &&
-      hasOnlyKeys(value, ['kind', 'stageId']) &&
-      stages.some((stage) => stage.id === value.stageId))
-  )
+export function validTargetProfileId(value: unknown): value is SaveData['targetProfileId'] {
+  return value === null || targetProfiles.some(({ id }) => id === value)
 }
 
 function isTimestamp(value: unknown): value is string {
@@ -40,13 +32,13 @@ function isTimestamp(value: unknown): value is string {
 
 type SaveResult = { ok: true; save: SaveData } | { ok: false; error: string }
 
-export function validateSave(value: unknown): SaveResult {
+function validateSave(value: unknown): SaveResult {
   if (!isRecord(value) || value.schemaVersion !== SCHEMA_VERSION) {
     return { ok: false, error: '存档版本不兼容，请选择 v0.' + SCHEMA_VERSION + ' 导出的 JSON。' }
   }
   if (
-    !hasOnlyKeys(value, ['schemaVersion', 'progress', 'destination']) ||
-    !validDestination(value.destination) ||
+    !hasOnlyKeys(value, ['schemaVersion', 'progress', 'targetProfileId']) ||
+    !validTargetProfileId(value.targetProfileId) ||
     !isRecord(value.progress)
   ) {
     return { ok: false, error: '存档结构或目标无效。' }
@@ -57,22 +49,22 @@ export function validateSave(value: unknown): SaveResult {
     if (
       !nodes.some((node) => node.id === id) ||
       !isRecord(entry) ||
-      !hasOnlyKeys(entry, ['status', 'note', 'updatedAt']) ||
-      !isNodeStatus(entry.status) ||
+      !hasOnlyKeys(entry, ['level', 'note', 'updatedAt']) ||
+      !isSkillLevel(entry.level) ||
       typeof entry.note !== 'string' ||
       (entry.updatedAt !== undefined && !isTimestamp(entry.updatedAt))
     ) {
       return { ok: false, error: '节点或进度无效：' + id }
     }
     progress[id] = {
-      status: entry.status,
+      level: entry.level,
       note: normalizeNote(entry.note),
       ...(entry.updatedAt !== undefined && { updatedAt: entry.updatedAt }),
     }
   }
   return {
     ok: true,
-    save: { schemaVersion: SCHEMA_VERSION, destination: value.destination, progress },
+    save: { schemaVersion: SCHEMA_VERSION, targetProfileId: value.targetProfileId, progress },
   }
 }
 

@@ -1,36 +1,42 @@
-export type BranchId = 'core' | 'lang' | 'ui' | 'data' | 'arch'
+export type BranchId = 'runtime' | 'ui' | 'data' | 'perf' | 'arch' | 'leverage'
+export type Tier = 1 | 2 | 3 | 4
+export type SkillLevel = 0 | 1 | 2 | 3
 
-export interface TreeBranch {
+export interface Branch {
   id: BranchId
   name: string
   color: string
 }
 
+export interface TransitionGuide {
+  toLevel: 1 | 2 | 3
+  criteria: string
+  commonTrap: string
+  practiceSlice: string
+}
+
 export interface SkillNode {
   id: string
   branchId: BranchId
-  parentId: string | null
-  relatedIds: string[]
+  tier: Tier
   name: string
   summary: string
+  whyItMatters: string
+  prerequisites: string[]
+  transitions: [TransitionGuide, TransitionGuide, TransitionGuide]
 }
 
-export interface CareerStage {
+export interface TargetProfile {
   id: string
   order: number
   title: string
   subtitle: string
-  vision: string
-  targetNodeIds: string[]
+  outcome: string
+  requirements: Record<string, 1 | 2 | 3>
 }
 
-export type Destination =
-  { kind: 'node'; nodeId: string } | { kind: 'stage'; stageId: string } | null
-
-export type NodeStatus = 'idle' | 'learning' | 'mastered'
-
 export interface NodeProgress {
-  status: NodeStatus
+  level: SkillLevel
   note: string
   updatedAt?: string
 }
@@ -38,7 +44,7 @@ export interface NodeProgress {
 export type Progress = Partial<Record<string, NodeProgress>>
 
 export interface SaveData {
-  schemaVersion: 6
+  schemaVersion: 7
+  targetProfileId: string | null
   progress: Progress
-  destination: Destination
 }

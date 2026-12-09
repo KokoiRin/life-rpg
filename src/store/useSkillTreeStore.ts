@@ -4,26 +4,25 @@ import {
   emptySave,
   exportSave,
   importSave,
+  isSkillLevel,
   nodes,
   restoreSave,
   SCHEMA_VERSION,
+  setLevel,
   setNote,
-  setStatus,
   storageKey,
-  validDestination,
-  type Destination,
+  validTargetProfileId,
   type NodeProgress,
-  type NodeStatus,
   type SaveData,
+  type SkillLevel,
 } from '../domain'
 
 interface SkillTreeStore {
   save: SaveData
   toast: { id: string; message: string } | null
-  setNodeStatus: (id: string, status: NodeStatus) => void
+  selectTargetProfile: (id: string | null) => void
+  setNodeLevel: (id: string, level: SkillLevel) => void
   setNodeNote: (id: string, note: string) => void
-  pinDestination: (destination: NonNullable<Destination>) => void
-  clearDestination: () => void
   exportJson: () => string
   importJson: (json: string) => string | null
   reset: () => void
@@ -31,12 +30,6 @@ interface SkillTreeStore {
 }
 
 type Persisted = Pick<SkillTreeStore, 'save'>
-
-const statusLabels: Record<NodeStatus, string> = {
-  idle: '未接触',
-  learning: '在练',
-  mastered: '已掌握',
-}
 
 export function createSkillTreeStore(
   storage: PersistStorage<Persisted> | undefined = createJSONStorage(() => localStorage),
@@ -63,28 +56,19 @@ export function createSkillTreeStore(
         return {
           save: emptySave(),
           toast: null,
-          setNodeStatus(id, status) {
-            updateNode(
-              id,
-              (current) => setStatus(current, status, now()),
-              '已标记为' + statusLabels[status],
-            )
+          selectTargetProfile(id) {
+            if (!validTargetProfileId(id)) return
+            set(({ save }) => ({
+              save: { ...save, targetProfileId: id },
+              toast: notice(id === null ? '已清除目标' : '已更新目标'),
+            }))
+          },
+          setNodeLevel(id, level) {
+            if (!isSkillLevel(level)) return
+            updateNode(id, (current) => setLevel(current, level, now()), '已更新为 Lv.' + level)
           },
           setNodeNote(id, note) {
             updateNode(id, (current) => setNote(current, note, now()), '已保存笔记')
-          },
-          pinDestination(destination) {
-            if (!destination || !validDestination(destination)) return
-            set(({ save }) => ({
-              save: { ...save, destination: { ...destination } },
-              toast: notice('已设为目标'),
-            }))
-          },
-          clearDestination() {
-            set(({ save }) => ({
-              save: { ...save, destination: null },
-              toast: notice('已清除目标'),
-            }))
           },
           exportJson() {
             const json = exportSave(get().save)
@@ -110,7 +94,6 @@ export function createSkillTreeStore(
         version: SCHEMA_VERSION,
         storage,
         partialize: ({ save }) => ({ save }),
-        // v6 uses a separate key. An incompatible version under this key starts fresh.
         migrate: () => ({ save: emptySave() }),
         merge: (stored, current) => {
           const save =

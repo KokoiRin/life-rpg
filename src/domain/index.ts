@@ -1,6 +1,5 @@
 export * from './types'
 export * from './catalog'
+export * from './gap'
 export * from './progress'
-export * from './graph'
-export * from './layout'
 export * from './storage'

@@ -1,118 +1,281 @@
 import { expect, it } from 'vitest'
-import { branches, nodes, stages, validateCatalog } from '..'
+import {
+  branches,
+  nodes,
+  targetProfiles,
+  tierDescriptions,
+  tierNames,
+  tiers,
+  validateCatalog,
+  type SkillNode,
+  type TargetProfile,
+} from '..'
 
-it('defines the five specified branches in trunk order', () => {
-  expect(branches).toEqual([
-    { id: 'core', name: '核心起点', color: '#0f9d76' },
-    { id: 'lang', name: '语言与底层', color: '#109c7b' },
-    { id: 'ui', name: '界面与体验', color: '#2b7de9' },
-    { id: 'data', name: '数据与性能', color: '#e67332' },
-    { id: 'arch', name: '架构与工程', color: '#7e5bef' },
+it('matches the six branches and four tiers in the specification', () => {
+  expect(branches.map(({ id, name, color }) => [id, name, color])).toEqual([
+    ['runtime', '语言与运行时', '#0d9488'],
+    ['ui', '界面与交互', '#2563eb'],
+    ['data', '数据与排障', '#ea580c'],
+    ['perf', '性能专项', '#d97706'],
+    ['arch', '架构与工程', '#7c3aed'],
+    ['leverage', 'AI 与杠杆', '#db2777'],
   ])
+  expect(tiers).toEqual([1, 2, 3, 4])
+  expect(tiers.map((tier) => tierNames[tier])).toEqual([
+    '独立根基',
+    '模块纵深',
+    '系统攻坚',
+    '团队引领',
+  ])
+  expect(tiers.every((tier) => tierDescriptions[tier].trim())).toBe(true)
 })
 
-it('preserves the 39 specified nodes, titles, parent links and related links in catalog order', () => {
+it('preserves every named node, branch, tier, and direct prerequisite in catalog order', () => {
   expect(
-    branches.map(({ id: branchId }) =>
-      nodes
-        .filter((node) => node.branchId === branchId)
-        .map(({ id, parentId, relatedIds, name }) => [id, parentId, relatedIds, name]),
-    ),
+    nodes.map(({ id, branchId, tier, name, prerequisites }) => [
+      id,
+      branchId,
+      tier,
+      name,
+      ...prerequisites,
+    ]),
   ).toEqual([
-    [['client-root', null, [], '客户端']],
-    [
-      ['kotlin', 'client-root', [], 'Kotlin'],
-      ['coroutines', 'kotlin', [], '协程'],
-      ['flow', 'coroutines', ['mvvm-mvi'], 'Flow'],
-      ['kmp', 'flow', ['modular'], 'KMP 跨端'],
-      ['concurrency', 'coroutines', ['java-core'], '多线程'],
-      ['art-gc', 'concurrency', ['memory-opt'], 'ART / GC'],
-      ['java-core', 'kotlin', ['concurrency'], 'Java 基础'],
-      ['handler', 'java-core', ['lifecycle'], 'Handler'],
-      ['binder-ipc', 'handler', ['background'], 'Binder IPC'],
-    ],
-    [
-      ['lifecycle', 'client-root', ['handler'], '生命周期'],
-      ['view-draw', 'lifecycle', [], 'View 绘制'],
-      ['touch-event', 'view-draw', [], '事件分发'],
-      ['recyclerview', 'touch-event', ['image-cache'], '列表复用'],
-      ['render-pipe', 'view-draw', ['perfetto'], '渲染管线'],
-      ['jank-opt', 'render-pipe', ['recyclerview'], '卡顿治理'],
-      ['compose', 'lifecycle', ['kotlin', 'mvvm-mvi'], 'Compose'],
-      ['nav-state', 'compose', ['lifecycle'], '导航与状态'],
-      ['motion-ux', 'nav-state', ['jank-opt'], '动效体验'],
-    ],
-    [
-      ['network', 'client-root', ['coroutines'], '网络请求'],
-      ['local-db', 'network', ['coroutines'], '本地存储'],
-      ['offline-cache', 'local-db', ['network'], '缓存弱网'],
-      ['background', 'offline-cache', ['binder-ipc'], '后台任务'],
-      ['image-cache', 'network', ['recyclerview'], '图片加载'],
-      ['memory-opt', 'image-cache', ['art-gc'], '内存治理'],
-      ['stability', 'memory-opt', ['startup-opt', 'jank-opt'], '稳定性'],
-      ['debug-tools', 'network', [], '调试排障'],
-      ['perfetto', 'debug-tools', ['render-pipe'], 'Perfetto'],
-      ['startup-opt', 'perfetto', ['stability'], '启动优化'],
-    ],
-    [
-      ['app-arch', 'client-root', ['lifecycle'], '应用架构'],
-      ['mvvm-mvi', 'app-arch', ['flow', 'compose'], 'MVVM / MVI'],
-      ['di', 'mvvm-mvi', [], '依赖注入'],
-      ['unit-test', 'di', ['ai-collab'], '单元测试'],
-      ['gradle', 'app-arch', [], 'Gradle'],
-      ['modular', 'gradle', ['kmp'], '模块化'],
-      ['build-speed', 'modular', [], '构建提速'],
-      ['ai-collab', 'app-arch', ['unit-test'], 'AI 协作'],
-      ['ci-cd', 'ai-collab', ['unit-test', 'build-speed'], 'CI / CD'],
-      ['tech-lead', 'ci-cd', ['modular', 'stability'], '技术引领'],
-    ],
+    ['kotlin', 'runtime', 1, 'Kotlin'],
+    ['coroutines', 'runtime', 2, '协程与 Flow', 'kotlin'],
+    ['concurrency', 'runtime', 2, '并发与线程', 'kotlin'],
+    ['art-gc', 'runtime', 3, 'ART / GC', 'concurrency'],
+    ['ndk', 'runtime', 3, 'NDK 底层', 'art-gc'],
+    ['lifecycle', 'ui', 1, '生命周期'],
+    ['view-draw', 'ui', 1, 'View 绘制', 'lifecycle'],
+    ['recyclerview', 'ui', 2, '列表复用', 'view-draw'],
+    ['compose', 'ui', 2, 'Compose', 'kotlin', 'lifecycle'],
+    ['render-pipe', 'ui', 3, '渲染管线', 'view-draw', 'recyclerview'],
+    ['network', 'data', 1, '网络请求'],
+    ['local-db', 'data', 1, '本地存储'],
+    ['image-cache', 'data', 2, '图片与缓存', 'network', 'view-draw'],
+    ['debug-tools', 'data', 2, '调试排障', 'network', 'lifecycle'],
+    ['memory-opt', 'data', 3, '内存治理', 'image-cache', 'art-gc'],
+    ['stability', 'data', 3, '崩溃稳定性', 'memory-opt', 'debug-tools'],
+    ['perfetto', 'perf', 2, 'Perfetto', 'debug-tools'],
+    ['startup-opt', 'perf', 3, '启动优化', 'perfetto', 'lifecycle'],
+    ['jank-opt', 'perf', 3, '卡顿治理', 'perfetto', 'render-pipe'],
+    ['size-power', 'perf', 3, '包体与功耗', 'perfetto', 'gradle'],
+    ['apm-system', 'perf', 4, 'APM 体系', 'startup-opt', 'jank-opt', 'stability'],
+    ['app-arch', 'arch', 1, '应用架构'],
+    ['gradle', 'arch', 1, 'Gradle'],
+    ['mvvm-mvi', 'arch', 2, 'MVVM / MVI', 'app-arch', 'coroutines'],
+    ['unit-test', 'arch', 2, '单元测试', 'mvvm-mvi'],
+    ['modular', 'arch', 2, '模块化', 'app-arch', 'gradle'],
+    ['build-speed', 'arch', 3, '构建提速', 'modular'],
+    ['kmp', 'arch', 3, 'KMP 跨端', 'coroutines', 'modular'],
+    ['ci-cd', 'arch', 3, 'CI / CD', 'modular', 'unit-test'],
+    ['arch-evo', 'arch', 4, '架构演进', 'modular', 'kmp', 'build-speed'],
+    ['ai-collab', 'leverage', 1, 'AI 协作'],
+    ['tech-design', 'leverage', 2, '技术方案', 'mvvm-mvi'],
+    ['on-device-ai', 'leverage', 3, '端侧 AI', 'ai-collab', 'perfetto'],
+    ['cross-team', 'leverage', 3, '跨端推动', 'tech-design'],
+    ['tech-owner', 'leverage', 4, '技术引领', 'cross-team', 'arch-evo'],
   ])
-  expect(nodes).toHaveLength(39)
-  for (const { summary } of nodes) expect(summary).toMatch(/^[^。！？]+。$/u)
-  expect(validateCatalog(branches, nodes, stages)).toEqual([])
+  expect(nodes).toHaveLength(35)
+  expect(tiers.map((tier) => nodes.filter((node) => node.tier === tier).length)).toEqual([
+    8, 11, 13, 3,
+  ])
 })
 
-it('defines all five career stages with their visions and exact targets', () => {
-  expect(stages).toEqual([
-    {
-      id: 'stage-1',
-      order: 1,
-      title: '入门上手',
-      subtitle: '站稳日常开发基本功',
-      vision: '能顺手写清常见页面、接口请求和本地逻辑，遇到报错会用工具自己定位。',
-      targetNodeIds: ['kotlin', 'lifecycle', 'network', 'debug-tools'],
-    },
-    {
-      id: 'stage-2',
-      order: 2,
-      title: '独立交付',
-      subtitle: '完整负责业务模块上线',
-      vision: '面对包含复杂列表、异步状态、缓存和单测的完整业务需求，能一个人稳稳交付闭环。',
-      targetNodeIds: ['flow', 'recyclerview', 'compose', 'offline-cache', 'unit-test'],
-    },
-    {
-      id: 'stage-3',
-      order: 3,
-      title: '性能攻坚',
-      subtitle: '让应用流畅又稳定',
-      vision: '遇到启动慢、列表卡顿、内存 OOM 和线上崩溃时，能用数据和 Trace 定位根因并根治。',
-      targetNodeIds: ['jank-opt', 'stability', 'startup-opt'],
-    },
-    {
-      id: 'stage-4',
-      order: 4,
-      title: '架构工程',
-      subtitle: '驾驭大工程与多端演进',
-      vision: '能拆清模块化边界、压低构建耗时，并推动 KMP 跨端与自动化交付落地。',
-      targetNodeIds: ['kmp', 'build-speed', 'ci-cd'],
-    },
-    {
-      id: 'stage-5',
-      order: 5,
-      title: '深度引领',
-      subtitle: '底层纵深与方向引领',
-      vision: '既有拿得出手的底层或体验深度，也能站在全局推动技术方案和产品结果落地。',
-      targetNodeIds: ['art-gc', 'binder-ipc', 'motion-ux', 'tech-lead'],
-    },
+it('preserves the four target profiles and every explicit required level', () => {
+  expect(
+    targetProfiles.map(({ id, order, title, subtitle, requirements }) => [
+      id,
+      order,
+      title,
+      subtitle,
+      requirements,
+    ]),
+  ).toEqual([
+    [
+      'solid-ic',
+      1,
+      '独立客户端研发',
+      '能稳稳接住业务模块并独立交付',
+      {
+        kotlin: 2,
+        coroutines: 2,
+        lifecycle: 2,
+        'view-draw': 1,
+        recyclerview: 2,
+        compose: 1,
+        network: 2,
+        'local-db': 2,
+        'debug-tools': 2,
+        'app-arch': 2,
+        'mvvm-mvi': 2,
+        'unit-test': 1,
+        'ai-collab': 2,
+      },
+    ],
+    [
+      'perf-specialist',
+      2,
+      '性能与体验专家',
+      '卡顿、启动、内存与崩溃的终结者',
+      {
+        kotlin: 2,
+        concurrency: 2,
+        'art-gc': 2,
+        'view-draw': 2,
+        recyclerview: 2,
+        'render-pipe': 2,
+        'image-cache': 2,
+        'debug-tools': 2,
+        'memory-opt': 2,
+        stability: 2,
+        perfetto: 3,
+        'startup-opt': 2,
+        'jank-opt': 3,
+        'apm-system': 2,
+      },
+    ],
+    [
+      'arch-multiplatform',
+      3,
+      '架构与多端主力',
+      '驾驭大工程、构建与跨端演进',
+      {
+        kotlin: 2,
+        coroutines: 2,
+        'app-arch': 3,
+        gradle: 2,
+        'mvvm-mvi': 2,
+        'unit-test': 2,
+        modular: 3,
+        'build-speed': 2,
+        kmp: 2,
+        'ci-cd': 2,
+        'arch-evo': 2,
+        'tech-design': 2,
+      },
+    ],
+    [
+      'tech-owner',
+      4,
+      '技术方向 Owner',
+      '定方案、带节奏、对产品结果负责',
+      {
+        'app-arch': 3,
+        modular: 2,
+        'arch-evo': 2,
+        stability: 2,
+        'ai-collab': 3,
+        'tech-design': 3,
+        'on-device-ai': 2,
+        'cross-team': 3,
+        'tech-owner': 2,
+      },
+    ],
   ])
+  expect(targetProfiles.every(({ outcome }) => outcome.trim())).toBe(true)
+  expect(validateCatalog(branches, nodes, targetProfiles)).toEqual([])
+})
+
+it('provides distinct Simplified Chinese guidance for all 105 transitions', () => {
+  const copy = new Set<string>()
+  for (const { id, summary, whyItMatters, transitions } of nodes) {
+    expect(
+      transitions.map(({ toLevel }) => toLevel),
+      id,
+    ).toEqual([1, 2, 3])
+    const fields = [
+      summary,
+      whyItMatters,
+      ...transitions.flatMap(({ criteria, commonTrap, practiceSlice }) => [
+        criteria,
+        commonTrap,
+        practiceSlice,
+      ]),
+    ]
+    for (const field of fields) {
+      expect(field, id).toMatch(/\p{Script=Han}/u)
+      expect(field.trim().length, id).toBeGreaterThan(10)
+      expect(copy.has(field), id).toBe(false)
+      copy.add(field)
+    }
+    for (const { practiceSlice } of transitions) {
+      expect(practiceSlice, id).toMatch(/60 分钟|90 分钟|2 小时/)
+    }
+  }
+})
+
+const fixture = {
+  id: 'first',
+  branchId: 'runtime',
+  tier: 1,
+  name: '示例',
+  prerequisites: [],
+  summary: '',
+  whyItMatters: '',
+  transitions: [
+    { toLevel: 1, criteria: '', commonTrap: '', practiceSlice: '' },
+    { toLevel: 2, criteria: '', commonTrap: '', practiceSlice: '' },
+    { toLevel: 3, criteria: '', commonTrap: '', practiceSlice: '' },
+  ],
+} satisfies SkillNode
+
+it('reports duplicates, invalid bindings, bad requirement levels and malformed transitions', () => {
+  const invalidTransitions: SkillNode = structuredClone(fixture)
+  invalidTransitions.transitions.pop()
+  const invalidProfile: TargetProfile = {
+    id: 'target',
+    order: 1,
+    title: '',
+    subtitle: '',
+    outcome: '',
+    requirements: { missing: 2 },
+  }
+  Reflect.set(invalidProfile.requirements, 'first', 0)
+  expect(
+    validateCatalog(
+      [
+        { id: 'ui', name: '', color: '' },
+        { id: 'ui', name: '', color: '' },
+      ],
+      [
+        { ...fixture, prerequisites: ['missing', 'missing'] },
+        invalidTransitions,
+        {
+          ...fixture,
+          id: 'out-of-order',
+          transitions: [fixture.transitions[1], fixture.transitions[0], fixture.transitions[2]],
+        },
+      ],
+      [invalidProfile, invalidProfile],
+    ),
+  ).toEqual(
+    expect.arrayContaining([
+      'Duplicate ID: ui',
+      'Duplicate ID: first',
+      'Duplicate ID: target',
+      'Unknown branch for first: runtime',
+      'Unknown prerequisite for first: missing',
+      'Duplicate prerequisite for first: missing',
+      'Expected transitions to Lv.1, Lv.2, Lv.3 in order for first',
+      'Expected transitions to Lv.1, Lv.2, Lv.3 in order for out-of-order',
+      'Unknown requirement for target: missing',
+      'Invalid required level for target: first',
+    ]),
+  )
+})
+
+it('detects self cycles and cycles disconnected from a valid root', () => {
+  expect(
+    validateCatalog(
+      branches,
+      [
+        fixture,
+        { ...fixture, id: 'self', prerequisites: ['self'] },
+        { ...fixture, id: 'other', prerequisites: ['third'] },
+        { ...fixture, id: 'third', prerequisites: ['other'] },
+      ],
+      [],
+    ),
+  ).toEqual(['Cycle at self', 'Cycle at other'])
 })

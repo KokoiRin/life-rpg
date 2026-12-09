@@ -1,21 +1,21 @@
-import type { NodeProgress, NodeStatus } from './types'
+import type { NodeProgress, SkillLevel } from './types'
 
 const maxNoteLength = 500
 
-export function isNodeStatus(value: unknown): value is NodeStatus {
-  return value === 'idle' || value === 'learning' || value === 'mastered'
+export function isSkillLevel(value: unknown): value is SkillLevel {
+  return value === 0 || value === 1 || value === 2 || value === 3
 }
 
 export function normalizeNote(note: string): string {
   return Array.from(note.trim()).slice(0, maxNoteLength).join('').trimEnd()
 }
 
-export function setStatus(
+export function setLevel(
   progress: NodeProgress | undefined,
-  status: NodeStatus,
+  level: SkillLevel,
   now: string,
 ): NodeProgress {
-  return { status, note: progress?.note ?? '', updatedAt: now }
+  return { level, note: progress?.note ?? '', updatedAt: now }
 }
 
 export function setNote(
@@ -23,5 +23,5 @@ export function setNote(
   note: string,
   now: string,
 ): NodeProgress {
-  return { status: progress?.status ?? 'idle', note: normalizeNote(note), updatedAt: now }
+  return { level: progress?.level ?? 0, note: normalizeNote(note), updatedAt: now }
 }
