@@ -1,54 +1,47 @@
-import { Check, Flag, Sparkles } from 'lucide-react'
-import type { CSSProperties } from 'react'
-import type { NodeProgress, SkillNode } from '../../domain'
-import { accent, branchIcons } from './presentation'
+import { Check, ChevronRight, FileText, Flame } from 'lucide-react'
+import type { NodeProgress, SkillLevel, SkillNode } from '../../domain'
+
+const levelShort: Record<SkillLevel, string> = {
+  0: 'Lv.0',
+  1: 'Lv.1',
+  2: 'Lv.2',
+  3: 'Lv.3',
+}
 
 export function NodeCard({
   node,
-  style,
   progress,
-  frontier,
-  pinned,
+  requiredLevel,
+  isBreakthrough,
   dim,
   highlight,
   onOpen,
   onHover,
 }: {
   node: SkillNode
-  style: CSSProperties
   progress?: NodeProgress
-  frontier: boolean
-  pinned: boolean
+  requiredLevel?: 1 | 2 | 3
+  isBreakthrough: boolean
   dim: boolean
   highlight: boolean
   onOpen: (id: string) => void
   onHover: (id: string | null) => void
 }) {
-  const Icon = branchIcons[node.branchId]
-  const status = progress?.status ?? 'idle'
-  const mastered = status === 'mastered'
-  const learning = status === 'learning'
-  const isRoot = node.parentId === null
-
-  const size = isRoot ? 56 : 46
-  const radius = size / 2 - 3.5
-  const circumference = 2 * Math.PI * radius
-  const ratio = mastered ? 1 : learning ? 0.54 : 0
-  const dashOffset = circumference * (1 - ratio)
+  const level: SkillLevel = progress?.level ?? 0
+  const hasNote = Boolean(progress?.note?.trim())
+  const met = requiredLevel !== undefined && level >= requiredLevel
+  const hasGap = requiredLevel !== undefined && level < requiredLevel
 
   return (
     <button
       data-node-id={node.id}
-      style={{ ...accent(node.branchId), ...style }}
       className={[
-        'tree-node',
-        isRoot ? 'is-root' : '',
+        'node-card',
         dim ? 'dim' : '',
-        frontier ? 'frontier' : '',
         highlight ? 'highlight' : '',
-        learning ? 'learning' : '',
-        mastered ? 'unlocked' : '',
-        pinned ? 'pinned' : '',
+        isBreakthrough ? 'priority' : '',
+        met ? 'met' : '',
+        hasGap ? 'has-gap' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -58,41 +51,50 @@ export function NodeCard({
       onFocus={() => onHover(node.id)}
       onBlur={() => onHover(null)}
     >
-      {pinned && (
-        <span className="node-ribbon ribbon-pin">
-          <Flag size={9} /> 目标
-        </span>
-      )}
-      {!pinned && frontier && (
-        <span className="node-ribbon ribbon-next">
-          <Sparkles size={9} /> 下一步
-        </span>
-      )}
-
-      <span className="node-gem" style={{ width: size, height: size }}>
-        <svg className="gem-ring" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-          <circle className="ring-track" cx={size / 2} cy={size / 2} r={radius} />
-          {ratio > 0 && (
-            <circle
-              className="ring-fill"
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-            />
-          )}
-        </svg>
-        <span className="gem-core">
-          {mastered ? (
-            <Check size={isRoot ? 21 : 17} strokeWidth={2.8} />
-          ) : (
-            <Icon size={isRoot ? 21 : 16} strokeWidth={2} />
-          )}
-        </span>
+      <span className="node-top">
+        <span className="tier-tag">T{node.tier}</span>
+        {isBreakthrough && (
+          <span className="pill-priority">
+            <Flame size={10} /> 优先突破
+          </span>
+        )}
+        {!isBreakthrough && met && (
+          <span className="pill-met">
+            <Check size={10} /> 达标
+          </span>
+        )}
+        {!isBreakthrough && hasGap && <span className="pill-gap">目标 Lv.{requiredLevel}</span>}
+        <ChevronRight className="node-chevron" size={13} />
       </span>
 
-      <span className="node-label">{node.name}</span>
+      <strong className="node-title">{node.name}</strong>
+
+      <span className="node-foot">
+        <span className="level-bars" aria-hidden="true">
+          {[1, 2, 3].map((step) => (
+            <i
+              key={step}
+              className={[
+                level >= step ? 'filled' : '',
+                requiredLevel !== undefined && step <= requiredLevel && level < step
+                  ? 'target'
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            />
+          ))}
+        </span>
+        <span className="level-text">
+          {levelShort[level]}
+          {requiredLevel !== undefined ? ` / ${requiredLevel}` : ''}
+        </span>
+        {hasNote && (
+          <span className="note-dot" title="已记录个人能力笔记">
+            <FileText size={11} />
+          </span>
+        )}
+      </span>
     </button>
   )
 }

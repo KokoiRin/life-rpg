@@ -1,13 +1,14 @@
-import { Activity, Braces, Compass, Layers3, Smartphone } from 'lucide-react'
+import { Activity, Braces, Database, Gauge, Layers3, Sparkles } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import type { BranchId } from '../../domain'
 
 export const branchIcons = {
-  core: Compass,
-  lang: Braces,
-  ui: Smartphone,
-  data: Activity,
-  arch: Layers3,
+  runtime: Braces,
+  ui: Layers3,
+  data: Database,
+  perf: Gauge,
+  arch: Activity,
+  leverage: Sparkles,
 }
 
 export interface BranchPalette {
@@ -18,11 +19,12 @@ export interface BranchPalette {
 }
 
 export const branchPalettes: Record<BranchId, BranchPalette> = {
-  core: { main: '#0f9d76', soft: '#e5f7f0', border: '#95dcc5', deep: '#0a7054' },
-  lang: { main: '#109c7b', soft: '#e6f7f1', border: '#9ee0cc', deep: '#0b725a' },
-  ui: { main: '#2b7de9', soft: '#eaf3fe', border: '#a8cdf9', deep: '#1d5bb0' },
-  data: { main: '#e67332', soft: '#fef1e8', border: '#f8c3a3', deep: '#b8541c' },
-  arch: { main: '#7e5bef', soft: '#f2edfe', border: '#c9b8fb', deep: '#5c3cc4' },
+  runtime: { main: '#0d9488', soft: '#e6f7f2', border: '#99e0cc', deep: '#0b6e64' },
+  ui: { main: '#2563eb', soft: '#eaf2fe', border: '#a8caf9', deep: '#1d4eb8' },
+  data: { main: '#ea580c', soft: '#fef1e8', border: '#f8c3a3', deep: '#b84309' },
+  perf: { main: '#d97706', soft: '#fef6e4', border: '#f4d38c', deep: '#a35804' },
+  arch: { main: '#7c3aed', soft: '#f3edfe', border: '#cbb6fb', deep: '#5c28bd' },
+  leverage: { main: '#db2777', soft: '#fdecf4', border: '#f5b4d1', deep: '#a81c5b' },
 }
 
 export const branchColor = (branchId: BranchId): string => branchPalettes[branchId].main

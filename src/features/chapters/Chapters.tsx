@@ -1,146 +1,147 @@
 import {
-  Check,
-  ChevronRight,
+  ArrowRight,
+  CheckCircle2,
   Compass,
-  Flag,
+  Flame,
+  Gauge,
   Layers3,
-  Mountain,
   Sparkles,
-  Telescope,
-  Waypoints,
+  Target,
   X,
 } from 'lucide-react'
-import { nodes, stages, type CareerStage, type NavigationPlan, type SaveData } from '../../domain'
+import { targetProfiles, tierNames, type GapPlan, type SaveData } from '../../domain'
 import { useSkillTreeStore } from '../../store/useSkillTreeStore'
 import { ProgressBar } from '../../components/ProgressBar'
 import { Terrain } from './Terrain'
 
-const icons = [Compass, Layers3, Waypoints, Flag, Mountain]
+const icons = [Compass, Gauge, Layers3, Target]
 
 export function Chapters({
   save,
-  plan,
-  activeStage,
+  gapPlan,
   onOpen,
 }: {
   save: SaveData
-  plan: NavigationPlan
-  activeStage?: CareerStage
+  gapPlan: GapPlan | null
   onOpen: (id: string) => void
 }) {
-  const pin = useSkillTreeStore((s) => s.pinDestination)
-  const clear = useSkillTreeStore((s) => s.clearDestination)
-  const target = save.destination
-  const stage = target?.kind === 'stage' ? stages.find((s) => s.id === target.stageId) : undefined
-  const node = target?.kind === 'node' ? nodes.find((n) => n.id === target.nodeId) : undefined
+  const selectProfile = useSkillTreeStore((s) => s.selectTargetProfile)
+  const activeProfile = targetProfiles.find((p) => p.id === save.targetProfileId) ?? null
 
   return (
-    <section className="story-hero" aria-labelledby="vision-heading">
-      <div className="hero-top">
-        <div className="hero-copy">
-          <span className="hero-kicker">
-            <Sparkles size={13} /> 成长路线 · 日光探索地图
+    <section className="vision" aria-labelledby="vision-heading">
+      <div className="vision-head">
+        <Terrain />
+        <div className="vision-heading">
+          <span className="eyebrow">
+            <Sparkles size={12} /> 目标形态 · 差距导航
           </span>
-          <h1 id="vision-heading">点一个向往的远方，慢慢走过去</h1>
+          <h1 id="vision-heading">先选定你想成为的样子，再看眼前最值钱的突破口</h1>
           <p>
-            挑一个你向往的阶段，地图会轻柔点亮沿途要经过的几站——随时标记“在练”或“已掌握”，按自己的节奏走就好。
+            点选下方任意职业形态，系统会对照你当前的 Lv.0～Lv.3 水位，自动筛出最该优先补齐的 3
+            个关键缺口——其余暂时不急的先放一边。
           </p>
         </div>
-        <div className="hero-art">
-          <Terrain />
-        </div>
       </div>
 
-      <div className="trail-scroll">
-        <div className="trail-board trail-five">
-          <svg
-            className="trail-line"
-            viewBox="0 0 1000 32"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M 0 18 Q 125 4, 250 18 T 500 18 T 750 18 T 1000 18"
-              fill="none"
-              stroke="#d5cbb8"
-              strokeWidth="2.5"
-              strokeDasharray="6 8"
-              strokeLinecap="round"
-            />
-          </svg>
-          {stages.map((s, i) => {
-            const Icon = icons[i]
-            const selected = stage?.id === s.id
-            const mastered = s.targetNodeIds.filter(
-              (id) => save.progress[id]?.status === 'mastered',
-            ).length
-            const complete = mastered === s.targetNodeIds.length
-            const isCurrent = activeStage?.id === s.id
-            return (
-              <button
-                key={s.id}
-                aria-pressed={selected}
-                aria-current={isCurrent ? 'step' : undefined}
-                className={[
-                  'chapter-stop',
-                  selected ? 'pinned' : '',
-                  isCurrent ? 'current' : '',
-                  complete ? 'complete' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                onClick={() => (selected ? clear() : pin({ kind: 'stage', stageId: s.id }))}
-              >
-                <span className="chapter-medallion">
-                  <Icon size={22} strokeWidth={1.9} />
-                  <span className="chapter-badge">
-                    {complete ? <Check size={11} /> : `0${s.order}`}
-                  </span>
+      <div className="profile-grid">
+        {targetProfiles.map((profile, i) => {
+          const Icon = icons[i]
+          const selected = activeProfile?.id === profile.id
+          const reqs = Object.entries(profile.requirements)
+          const met = reqs.filter(([id, req]) => (save.progress[id]?.level ?? 0) >= req).length
+          const pct = reqs.length ? Math.round((met / reqs.length) * 100) : 0
+          return (
+            <button
+              key={profile.id}
+              type="button"
+              aria-pressed={selected}
+              className={'profile-card ' + (selected ? 'selected' : '')}
+              onClick={() => selectProfile(selected ? null : profile.id)}
+            >
+              <div className="profile-top">
+                <span className="profile-icon">
+                  <Icon size={17} />
                 </span>
-                <strong>{s.title}</strong>
-                <small>{s.subtitle}</small>
-                <span className="chapter-progress">
-                  <ProgressBar
-                    value={(100 * mastered) / s.targetNodeIds.length}
-                    label={s.title + '阶段进度'}
-                  />
+                <span className="profile-order">形态 0{profile.order}</span>
+                <span className="profile-ratio">
+                  {met}/{reqs.length} 达标
                 </span>
-              </button>
-            )
-          })}
-        </div>
+              </div>
+              <strong>{profile.title}</strong>
+              <small>{profile.subtitle}</small>
+              <ProgressBar value={pct} label={profile.title + ' 达标进度'} />
+            </button>
+          )
+        })}
       </div>
 
-      {target && (
-        <div className="postcard">
-          <div className="postcard-main">
-            <span className="postcard-tag">
-              <Telescope size={13} />
-              当前目的地 · {stage ? `阶段 0${stage.order}` : '技能节点'}
-            </span>
-            <h3>{stage?.title ?? node?.name}</h3>
-            <p className="postcard-quote">{stage ? stage.vision : node?.summary}</p>
-          </div>
-          <div className="postcard-actions">
-            <span className="postcard-count">
-              沿途 <b>{plan.highlightedNodeIds.size}</b> 站 · 已掌握 <b>{plan.masteredCount}</b> ·
-              还差 <b>{plan.remainingCount}</b> 站
-            </span>
-            {plan.frontierNodeIds[0] ? (
-              <button className="frontier-action" onClick={() => onOpen(plan.frontierNodeIds[0])}>
-                {plan.nextStepHint}
-                <ChevronRight size={15} />
-              </button>
-            ) : (
-              <strong style={{ color: 'var(--sage-deep)', fontSize: 13 }}>
-                {plan.nextStepHint}
-              </strong>
-            )}
-            <button className="text-button" onClick={clear}>
+      {activeProfile && gapPlan && (
+        <div className="gap-panel">
+          <div className="gap-summary">
+            <div>
+              <div className="gap-kicker">
+                <Target size={13} />
+                当前目标：{activeProfile.title}
+                <span className="gap-pct">
+                  已达标 {gapPlan.metCount} / {gapPlan.totalRequired}（{gapPlan.readinessPercent}%）
+                </span>
+              </div>
+              <p className="gap-outcome">{activeProfile.outcome}</p>
+            </div>
+            <button className="text-button" onClick={() => selectProfile(null)}>
               <X size={13} />
-              回到全图漫游
+              取消目标聚焦
             </button>
           </div>
+
+          {gapPlan.topBreakthroughs.length > 0 ? (
+            <div className="breakthrough-section">
+              <div className="breakthrough-title">
+                <Flame size={14} />
+                <span>眼下最值钱的 {gapPlan.topBreakthroughs.length} 个突破口</span>
+                <small>点击卡片查看避坑要点与 1～2 小时最小实战切片</small>
+              </div>
+              <div className="breakthrough-grid">
+                {gapPlan.topBreakthroughs.map((item, idx) => (
+                  <button
+                    key={item.node.id}
+                    type="button"
+                    className="breakthrough-card"
+                    onClick={() => onOpen(item.node.id)}
+                  >
+                    <div className="bt-head">
+                      <span className="bt-rank">#{idx + 1}</span>
+                      <strong>{item.node.name}</strong>
+                      <span className="bt-tier">
+                        T{item.node.tier} · {tierNames[item.node.tier]}
+                      </span>
+                      <span className="bt-gap">
+                        Lv.{item.currentLevel} → Lv.{item.requiredLevel}
+                      </span>
+                    </div>
+                    <p className="bt-reason">{item.reason}</p>
+                    <p className="bt-slice">
+                      <b>最小实战：</b>
+                      {item.nextTransition.practiceSlice}
+                    </p>
+                    <span className="bt-cta">
+                      查看 Lv.{item.currentLevel}→Lv.{item.nextTransition.toLevel} 跨级攻略
+                      <ArrowRight size={13} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="gap-complete">
+              <CheckCircle2 size={18} />
+              <span>
+                你已达到「{activeProfile.title}
+                」的全部核心水位要求！可以切换到下一个更高形态继续进阶。
+              </span>
+            </div>
+          )}
         </div>
       )}
     </section>

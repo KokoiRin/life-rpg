@@ -1,88 +1,151 @@
-import { useMemo, useState } from 'react'
-import { CheckCircle2, CircleDot, Compass, Route, Sparkles } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  CircleDot,
+  Flame,
+  GitBranch,
+  Grid2X2,
+  Layers3,
+  Map as MapIcon,
+  ScanLine,
+} from 'lucide-react'
 import {
   branches,
-  computeTreeLayout,
-  getAncestorIds,
   nodes,
+  targetProfiles,
+  tiers,
+  tierNames,
   type BranchId,
-  type NavigationPlan,
+  type GapPlan,
   type SaveData,
 } from '../../domain'
 import { Edges } from './Edges'
 import { NodeCard } from './NodeCard'
 import { accent, branchIcons } from './presentation'
 
-const TREE_OPTIONS = {
-  leafGap: 112,
-  levelGap: 122,
-  padX: 74,
-  padTop: 52,
-  padBottom: 72,
-} as const
+const filters = [
+  ['all', '全部能力'],
+  ['required', '当前目标必考'],
+  ['gap', '有差距待补'],
+  ['met', '已达标'],
+  ['notes', '有个人笔记'],
+] as const
+
+type Filter = (typeof filters)[number][0]
 
 export function SkillTree({
   save,
-  plan,
+  gapPlan,
   onOpen,
 }: {
   save: SaveData
-  plan: NavigationPlan
+  gapPlan: GapPlan | null
   onOpen: (id: string) => void
 }) {
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 960px)').matches)
+  const [view, setView] = useState<'overview' | 'branch' | null>(null)
+  const single = (view ?? (narrow ? 'branch' : 'overview')) === 'branch'
+  const [branch, setBranch] = useState<BranchId>('runtime')
+  const [filter, setFilter] = useState<Filter>('all')
   const [hover, setHover] = useState<string | null>(null)
-  const [branchFilter, setBranchFilter] = useState<BranchId | null>(null)
+  const canvas = useRef<HTMLDivElement>(null)
 
-  const layout = useMemo(() => computeTreeLayout(nodes, TREE_OPTIONS), [])
-
-  const trunkBranches = useMemo(() => branches.filter((b) => b.id !== 'core'), [])
-
-  // Compute the set of focused node IDs from destination, branch pill, or hover.
-  const activeIds = useMemo(() => {
-    if (plan.highlightedNodeIds.size > 0) return plan.highlightedNodeIds
-    if (branchFilter) {
-      const set = new Set<string>(['client-root'])
-      for (const n of nodes) if (n.branchId === branchFilter) set.add(n.id)
-      return set
+  useEffect(() => {
+    const q = window.matchMedia('(max-width: 960px)')
+    const change = () => {
+      setNarrow(q.matches)
+      setView(null)
     }
-    if (hover) {
-      const set = getAncestorIds([hover], nodes)
-      set.add(hover)
-      return set
-    }
-    return null
-  }, [plan.highlightedNodeIds, branchFilter, hover])
+    q.addEventListener('change', change)
+    return () => q.removeEventListener('change', change)
+  }, [])
+
+  const activeProfile = targetProfiles.find((p) => p.id === save.targetProfileId) ?? null
+  const breakthroughIds = useMemo(
+    () => new Set(gapPlan?.topBreakthroughs.map((b) => b.node.id) ?? []),
+    [gapPlan],
+  )
+
+  const needsProfile = filter === 'required' || filter === 'gap' || filter === 'met'
+  const effectiveFilter: Filter = needsProfile && !activeProfile ? 'all' : filter
+
+  const visible = useMemo(
+    () =>
+      nodes.filter((n) => {
+        if (single && n.branchId !== branch) return false
+        const level = save.progress[n.id]?.level ?? 0
+        const req = activeProfile?.requirements[n.id]
+        if (effectiveFilter === 'required') return req !== undefined
+        if (effectiveFilter === 'gap') return req !== undefined && level < req
+        if (effectiveFilter === 'met') return req !== undefined && level >= req
+        if (effectiveFilter === 'notes') return Boolean(save.progress[n.id]?.note?.trim())
+        return true
+      }),
+    [single, branch, effectiveFilter, activeProfile, save.progress],
+  )
+
+  const columns = single ? branches.filter((b) => b.id === branch) : branches
+  const hovered = nodes.find((n) => n.id === hover)
 
   return (
     <section className="atlas" aria-labelledby="atlas-heading">
-      <div className="atlas-head">
+      <div className="atlas-header">
         <div>
-          <span className="atlas-kicker">
-            <Compass size={13} /> 经典上→下天赋树 · 4 大主干 39 枚技能
+          <span className="eyebrow">
+            <MapIcon size={12} /> 真实 T1～T4 层级图谱 · 6 领域 35 项能力
           </span>
-          <h2 id="atlas-heading">客户端技能树</h2>
+          <h2 id="atlas-heading">能力层级地图</h2>
         </div>
 
-        <div className="trunk-pills" role="group" aria-label="按主干高亮">
-          <button
-            type="button"
-            aria-pressed={branchFilter === null}
-            className="trunk-pill"
-            onClick={() => setBranchFilter(null)}
-          >
-            全树总览
+        <div className="switcher">
+          <button type="button" aria-pressed={!single} onClick={() => setView('overview')}>
+            <Grid2X2 size={14} />
+            全景视图
           </button>
-          {trunkBranches.map((b) => {
+          <button type="button" aria-pressed={single} onClick={() => setView('branch')}>
+            <GitBranch size={14} />
+            单分支视图
+          </button>
+        </div>
+      </div>
+
+      <div className="filterbar">
+        <div className="pills">
+          {filters.map(([id, label]) => {
+            const disabled = (id === 'required' || id === 'gap' || id === 'met') && !activeProfile
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={disabled}
+                title={disabled ? '先在上方选择一个目标职业形态' : undefined}
+                aria-pressed={id === effectiveFilter}
+                onClick={() => setFilter(id)}
+              >
+                {id === effectiveFilter && <Check size={12} />} {label}
+              </button>
+            )
+          })}
+        </div>
+        <span className="count">
+          <Layers3 size={13} />
+          {visible.length} 项能力
+        </span>
+      </div>
+
+      {single && (
+        <div className="branch-picker" aria-label="选择分支">
+          {branches.map((b) => {
             const Icon = branchIcons[b.id]
-            const active = branchFilter === b.id
             return (
               <button
                 key={b.id}
                 type="button"
                 style={accent(b.id)}
-                aria-pressed={active}
-                className="trunk-pill colored"
-                onClick={() => setBranchFilter(active ? null : b.id)}
+                aria-pressed={branch === b.id}
+                onClick={() => setBranch(b.id)}
               >
                 <Icon size={13} />
                 {b.name}
@@ -90,58 +153,95 @@ export function SkillTree({
             )
           })}
         </div>
-      </div>
+      )}
 
-      <div className="tree-canvas-wrap" tabIndex={0} aria-label="上到下客户端技能树">
-        <div
-          className="tree-stage"
-          style={{
-            aspectRatio: `${layout.width} / ${layout.height}`,
-            minWidth: 1120,
-          }}
-        >
-          <Edges layout={layout} plan={plan} progress={save.progress} activeIds={activeIds} />
-          {nodes.map((node) => {
-            const pos = layout.positions[node.id]
-            if (!pos) return null
-            const focused = activeIds ? activeIds.has(node.id) : false
+      <div className="map-scroll" tabIndex={0} aria-label="客户端能力层级图谱">
+        <div ref={canvas} className={'map-grid ' + (single ? 'single' : 'overview')}>
+          <Edges canvas={canvas} visible={visible} hover={hover} gapPlan={gapPlan} />
+          <div className="map-axis" aria-hidden="true">
+            <ScanLine size={15} />
+          </div>
+          {columns.map((b) => {
+            const Icon = branchIcons[b.id]
             return (
-              <NodeCard
-                key={node.id}
-                node={node}
-                style={{
-                  left: `${(pos.x / layout.width) * 100}%`,
-                  top: `${(pos.y / layout.height) * 100}%`,
-                }}
-                progress={save.progress[node.id]}
-                pinned={save.destination?.kind === 'node' && save.destination.nodeId === node.id}
-                highlight={focused}
-                dim={activeIds !== null && !focused}
-                frontier={plan.frontierNodeIds.includes(node.id)}
-                onOpen={onOpen}
-                onHover={setHover}
-              />
+              <div className="branch-head" key={b.id} style={accent(b.id)}>
+                <span className="branch-icon">
+                  <Icon size={15} />
+                </span>
+                <b>{b.name}</b>
+              </div>
             )
           })}
+
+          {visible.length === 0 ? (
+            <div className="empty-map">
+              <CircleDot size={22} />
+              <strong>当前筛选下暂无能力卡片</strong>
+              <button type="button" className="text-button" onClick={() => setFilter('all')}>
+                查看全部能力
+                <ChevronRight size={13} />
+              </button>
+            </div>
+          ) : (
+            tiers.map((tier) => {
+              if (!visible.some((n) => n.tier === tier)) return null
+              return (
+                <Fragment key={tier}>
+                  <div className="tier-axis">
+                    <b>T{tier}</b>
+                    <small>{tierNames[tier]}</small>
+                  </div>
+                  {columns.map((b) => (
+                    <div key={b.id} className="map-cell" style={accent(b.id)}>
+                      {visible
+                        .filter((n) => n.tier === tier && n.branchId === b.id)
+                        .map((n) => {
+                          const req = activeProfile?.requirements[n.id]
+                          const related =
+                            hover === n.id ||
+                            hovered?.prerequisites.includes(n.id) ||
+                            (!!hover && n.prerequisites.includes(hover))
+                          const dimByTarget = Boolean(activeProfile && req === undefined && !hover)
+                          const dimByHover = Boolean(hover && !related)
+                          return (
+                            <NodeCard
+                              key={n.id}
+                              node={n}
+                              progress={save.progress[n.id]}
+                              requiredLevel={req}
+                              isBreakthrough={breakthroughIds.has(n.id)}
+                              highlight={related || (Boolean(activeProfile) && req !== undefined)}
+                              dim={dimByTarget || dimByHover}
+                              onOpen={onOpen}
+                              onHover={setHover}
+                            />
+                          )
+                        })}
+                    </div>
+                  ))}
+                </Fragment>
+              )
+            })
+          )}
         </div>
       </div>
 
-      <div className="atlas-foot">
-        <div className="legend">
-          <span>
-            <Sparkles size={13} /> 下一步
+      <div className="legend">
+        <span>
+          <Flame size={12} /> 优先突破（当前目标最值钱缺口）
+        </span>
+        <span>
+          <CheckCircle2 size={12} /> 已达目标水位
+        </span>
+        <span>
+          <span className="legend-bars">
+            <i className="filled" />
+            <i className="target" />
+            <i />
           </span>
-          <span>
-            <CircleDot size={13} /> 半环 = 在练
-          </span>
-          <span>
-            <CheckCircle2 size={13} /> 实心彩色 = 已掌握
-          </span>
-          <span>
-            <Route size={13} /> 悬停节点可沿树枝回溯至起点
-          </span>
-        </div>
-        <span className="foot-count">共 39 枚技能 · 12 条成长枝叶</span>
+          三格进度条 = Lv.0～Lv.3（浅色格为目标要求）
+        </span>
+        <span>悬停卡片可查看前置与下游连线</span>
       </div>
     </section>
   )
