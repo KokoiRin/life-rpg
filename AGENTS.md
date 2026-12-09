@@ -1,6 +1,6 @@
 # AGENTS.md — Life RPG Engineering Guide
 
-This repository hosts **Life RPG**, a personal growth gamification web application focused on **Career** (`career`) and **Body & Energy** (`vitality`).
+This repository hosts **Life RPG**, currently focused on **v0.3: Client / Android Engineer Skill Tree & Career Path Navigator** (designed to cleanly accommodate additional life domains such as Body & Energy in future iterations).
 
 All human contributors and AI coding agents (including Codex CLI) MUST follow these architectural and engineering standards.
 
@@ -10,21 +10,26 @@ All human contributors and AI coding agents (including Codex CLI) MUST follow th
 - **Styling**: Tailwind CSS v4 (`@tailwindcss/vite`)
 - **State & Persistence**: Zustand + versioned `localStorage` persistence
 - **Icons**: `lucide-react`
-- **Testing**: Vitest (unit tests for pure domain logic & store behavior)
+- **Testing**: Vitest (unit tests for pure domain logic, DAG integrity, and store behavior)
 - **Linting & Formatting**: ESLint (flat config, TypeScript + React Hooks) + Prettier
 
-## 2. Architecture & Layer Boundaries
+## 2. Privacy & Content Rule (Public Repository)
+
+This is a **public GitHub repository**. Never hardcode personal identifiers, company names, private notes, or personal biometrics into source code or seed data. All personal progress, evidence notes, and target selections belong strictly in the user's browser `localStorage` (with local JSON export/import).
+
+## 3. Architecture & Layer Boundaries
 
 Maintain strict separation between pure domain logic and UI rendering:
 
 ```text
 src/
-├── domain/          # Pure TypeScript domain models, formulas, recommender, validation, seed data
+├── domain/          # Pure TypeScript domain models, 38-node catalog, DAG graph algorithms,
+│                    # path recommender, and save-data validation.
 │                    # RULE: ZERO imports from react, react-dom, zustand, or DOM APIs.
 ├── store/           # Zustand store + versioned localStorage persistence + import/export actions
-│                    # RULE: Delegate calculations/rules to src/domain/*.
-├── components/      # Reusable presentational UI primitives (RadarChart, ProgressBar, Toast, etc.)
-├── features/        # Feature-level UI modules (hud/, radar/, recommender/, quests/, skills/, checkin/, history/)
+│                    # RULE: Delegate graph math, unlocking rules, and validation to src/domain/*.
+├── components/      # Reusable presentational UI primitives (Modal, Drawer, ProgressBar, Toast)
+├── features/        # Feature modules (header/, chapters/, tree/, detail/, settings/)
 ├── App.tsx          # Top-level layout composition
 ├── index.css        # Tailwind v4 entry + theme tokens/animations
 └── main.tsx         # React root mount
@@ -32,15 +37,15 @@ src/
 
 ### Core Engineering Rules
 
-1. **Pure Domain First**: All XP curves, level-up/level-down math, energy/buff evaluation, "Next Best Action" recommendation scoring, and save-data validation MUST live in `src/domain/` as pure, deterministic functions with unit tests.
-2. **Strict TypeScript**: No `any`, no `@ts-ignore`, no unsafe non-null assertions in domain or store code. Prefer discriminated unions and explicit return types on exported functions.
-3. **Versioned Persistence**: The Zustand persist store must declare a `schemaVersion` / `version` and validate imported JSON payloads safely before mutating state.
-4. **Accessible & Responsive UI**: Semantic HTML (`button`, `label`, `aria-label`, keyboard-accessible modals/tabs), responsive layout for desktop and mobile, and clean dark HUD aesthetics without visual clutter.
+1. **Pure Domain First**: All DAG prerequisite traversal, destination path highlighting, next-frontier recommendations, P0–P4 / T1–T4 unlocking validation, and JSON import validation MUST live in `src/domain/` as pure, deterministic functions with unit tests.
+2. **Graph Integrity Tests**: Automated Vitest tests must verify that the 38-node skill tree DAG has no missing prerequisite references, no cycles, and valid chapter/branch bindings.
+3. **Strict TypeScript**: No `any`, no `@ts-ignore`, no unsafe non-null assertions in domain or store code.
+4. **Versioned Persistence**: Declare explicit `schemaVersion` / `version` in Zustand persist; gracefully reset/migrate older incompatible local saves without throwing.
 5. **Small Focused Modules**: Keep components concise and readable (~150–250 lines max per file); extract subcomponents or helpers when files grow large.
 
-## 3. Required Verification Commands
+## 4. Required Verification Commands
 
-Before considering any task done, ALL of the following commands MUST pass with zero errors:
+Before considering any task done, ALL of the following commands MUST pass with zero errors or warnings:
 
 ```bash
 npm run lint
@@ -49,9 +54,3 @@ npm run typecheck
 npm run test
 npm run build
 ```
-
-## 4. Git & CI Discipline
-
-- Keep `.github/workflows/deploy.yml` running `lint`, `typecheck`, `test`, and `build` as quality gates before deploying to GitHub Pages.
-- Do not commit generated artifacts (`dist/`, `coverage/`, `node_modules/`).
-- Use clear Conventional Commit messages (`feat:`, `chore:`, `fix:`, `refactor:`, `test:`, `docs:`).
