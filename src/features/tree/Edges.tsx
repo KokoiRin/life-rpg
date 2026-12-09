@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type RefObject } from 'react'
-import { branches, type NavigationPlan, type SkillNode } from '../../domain'
+import { type NavigationPlan, type SkillNode } from '../../domain'
+import { branchColor } from './presentation'
 interface Edge {
   from: string
   to: string
@@ -49,7 +50,7 @@ export function Edges({
             from: p,
             to: n.id,
             d: `M ${x1} ${y1} C ${controls}, ${x2} ${y2}`,
-            color: branches.find((b) => b.id === n.branchId)?.color ?? 'currentColor',
+            color: branchColor(n.branchId),
           })
         }
       }

@@ -76,7 +76,7 @@ export function NodeDetailDrawer({
       title={node.name}
       onClose={onClose}
       kicker={
-        <div className="drawer-kicker" style={accent(branch?.color ?? '#34d399')}>
+        <div className="drawer-kicker" style={accent(branch?.id ?? 'runtime')}>
           <i />
           {branch?.name}
           <span> / </span>T{node.tier} {tierNames[node.tier]}

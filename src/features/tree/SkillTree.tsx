@@ -77,9 +77,9 @@ export function SkillTree({
       <div className="atlas-header">
         <div>
           <div className="eyebrow">
-            <Map size={14} /> SKILL ATLAS
+            <Map size={13} /> 能力地图 · 6 分支 38 节点
           </div>
-          <h2 id="atlas-heading">能力技能图谱</h2>
+          <h2 id="atlas-heading">修业技能树</h2>
         </div>
         <div className="switcher">
           <button aria-pressed={!single} onClick={() => setView('overview')}>
@@ -116,7 +116,7 @@ export function SkillTree({
           {branches.map((b) => (
             <button
               key={b.id}
-              style={accent(b.color)}
+              style={accent(b.id)}
               aria-pressed={branch === b.id}
               onClick={() => setBranch(b.id)}
             >
@@ -134,8 +134,10 @@ export function SkillTree({
           {columns.map((b) => {
             const Icon = branchIcons[b.id]
             return (
-              <div className="branch-head" key={b.id} style={accent(b.color)}>
-                <Icon size={17} />
+              <div className="branch-head" key={b.id} style={accent(b.id)}>
+                <span className="branch-icon">
+                  <Icon size={15} />
+                </span>
                 <b>{b.name}</b>
               </div>
             )
@@ -161,7 +163,7 @@ export function SkillTree({
                     <small>{tierNames[tier]}</small>
                   </div>
                   {columns.map((b) => (
-                    <div key={b.id} className="map-cell" style={accent(b.color)}>
+                    <div key={b.id} className="map-cell" style={accent(b.id)}>
                       {visible
                         .filter((n) => n.tier === tier && n.branchId === b.id)
                         .map((n) => {

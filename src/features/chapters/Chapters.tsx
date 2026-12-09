@@ -40,10 +40,12 @@ export function Chapters({
         <Terrain />
         <div className="vision-heading">
           <div className="eyebrow">
-            <Route size={14} /> CAREER NAVIGATOR
+            <Route size={13} /> 成长路线 · 探索地图
           </div>
-          <h1 id="vision-heading">职业演进路线</h1>
-          <p>选择未来的职业章节，查看通往目标的技能路径。</p>
+          <h1 id="vision-heading">客户端工程师 · 修业路线</h1>
+          <p>
+            点选任何一个向往的未来阶段，看看从今天出发需要经过哪几站——慢慢点亮，不用一口气走完。
+          </p>
         </div>
       </div>
       <div className="chapter-scroll">
@@ -69,7 +71,7 @@ export function Chapters({
                   <span className="chapter-icon">
                     <Icon size={18} />
                   </span>
-                  <span className="mono">CH. 0{c.order}</span>
+                  <span className="mono">第 0{c.order} 章</span>
                   {complete ? <Check size={13} /> : selected ? <Flag size={13} /> : null}
                 </span>
                 <strong>{c.title}</strong>
