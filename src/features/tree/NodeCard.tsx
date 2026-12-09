@@ -1,9 +1,6 @@
-import { Check, Flag, Sparkles } from 'lucide-react'
+import { Award, Check, Crown, Flag, Sparkles } from 'lucide-react'
 import type { NodeProgress, SkillNode } from '../../domain'
-import { branchIcons } from './presentation'
-
-const RING_R = 26
-const RING_C = 2 * Math.PI * RING_R
+import { groupIcons } from './presentation'
 
 export function NodeCard({
   node,
@@ -24,18 +21,25 @@ export function NodeCard({
   onOpen: (id: string) => void
   onHover: (id: string | null) => void
 }) {
-  const Icon = branchIcons[node.branchId]
+  const Icon = groupIcons[node.groupId]
   const status = progress?.status ?? 'idle'
   const mastered = status === 'mastered'
   const learning = status === 'learning'
+  const isKeystone = node.kind === 'keystone'
+  const isCapstone = node.kind === 'capstone'
+
+  const size = isKeystone ? 76 : isCapstone ? 64 : 54
+  const radius = size / 2 - 4
+  const circumference = 2 * Math.PI * radius
   const ratio = mastered ? 1 : learning ? 0.52 : 0
-  const dashOffset = RING_C * (1 - ratio)
+  const dashOffset = circumference * (1 - ratio)
 
   return (
     <button
       data-node-id={node.id}
       className={[
         'skill-node',
+        'kind-' + node.kind,
         dim ? 'dim' : '',
         frontier ? 'frontier' : '',
         highlight ? 'highlight' : '',
@@ -62,31 +66,40 @@ export function NodeCard({
         </span>
       )}
 
-      <span className="node-gem">
-        <svg className="gem-ring" viewBox="0 0 60 60" aria-hidden="true">
-          <circle className="ring-track" cx="30" cy="30" r={RING_R} />
+      <span className="node-gem" style={{ width: size, height: size }}>
+        <svg className="gem-ring" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+          <circle className="ring-track" cx={size / 2} cy={size / 2} r={radius} />
           {ratio > 0 && (
             <circle
               className="ring-fill"
-              cx="30"
-              cy="30"
-              r={RING_R}
-              strokeDasharray={RING_C}
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
             />
           )}
         </svg>
         <span className="gem-core">
-          {mastered ? <Check size={20} strokeWidth={2.6} /> : <Icon size={20} strokeWidth={1.9} />}
+          {mastered ? (
+            <Check size={isKeystone ? 26 : 19} strokeWidth={2.7} />
+          ) : isKeystone ? (
+            <Award size={26} strokeWidth={1.9} />
+          ) : isCapstone ? (
+            <Crown size={21} strokeWidth={1.9} />
+          ) : (
+            <Icon size={18} strokeWidth={1.9} />
+          )}
         </span>
-        <span className="gem-tier">T{node.tier}</span>
       </span>
 
       <span className="node-label">{node.name}</span>
 
-      <span className="node-caption">
-        {mastered ? '已掌握' : learning ? '在练' : progress?.note ? '有笔记' : '未接触'}
-      </span>
+      {(mastered || learning || isKeystone || isCapstone) && (
+        <span className="node-caption">
+          {mastered ? '已掌握' : learning ? '在练' : isKeystone ? '关键分水岭' : '专精顶峰'}
+        </span>
+      )}
     </button>
   )
 }

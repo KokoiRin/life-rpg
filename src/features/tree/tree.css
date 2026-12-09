@@ -1,6 +1,6 @@
-/* Skill Atlas — Airy Sunlit Medallion Map */
+/* Skill Atlas — 3-Zone Organic Branching Tree */
 .atlas {
-  margin-top: 38px;
+  margin-top: 36px;
 }
 
 .atlas-head {
@@ -74,240 +74,241 @@
   border-style: dashed;
 }
 
-.switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--paper-deep);
-  border: 1px solid var(--line);
-}
-
-.switcher button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 13px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.switcher button[aria-pressed='true'] {
-  background: #ffffff;
-  color: var(--ink);
-  box-shadow: 0 2px 6px rgba(74, 58, 36, 0.08);
-}
-
-.branch-picker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 4px 0 14px;
-}
-
-.branch-picker button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1.5px solid var(--line);
-  background: var(--card);
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 600;
-  box-shadow: 0 2px 0 var(--line);
-}
-
-.branch-picker button[aria-pressed='true'] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent-deep);
-  box-shadow: 0 2px 0 var(--accent-border);
-}
-
-/* Open Paper Constellation Canvas */
+/* Open Sunlit Canvas */
 .map-canvas-wrap {
-  overflow-x: auto;
   border-radius: 28px;
   border: 1.5px solid var(--line);
   background:
-    radial-gradient(circle at 50% 0%, rgba(255, 253, 249, 0.92), rgba(248, 243, 232, 0.72)),
+    radial-gradient(circle at 50% 42%, rgba(231, 246, 240, 0.5), transparent 52%),
+    radial-gradient(circle at 50% 0%, rgba(255, 253, 249, 0.94), rgba(248, 243, 232, 0.72)),
     var(--paper);
   box-shadow:
     0 16px 44px rgba(74, 58, 36, 0.05),
     inset 0 1px 0 #ffffff;
-  padding: 18px 16px 26px;
+  padding: 26px clamp(16px, 2.4vw, 30px) 32px;
 }
 
-.map-grid {
-  display: grid;
+.organic-tree {
   position: relative;
   isolation: isolate;
-  grid-template-columns: 66px repeat(5, minmax(0, 1fr));
-  column-gap: 16px;
-  align-items: stretch;
-}
-
-.map-grid.overview {
-  min-width: 880px;
-}
-
-.branch-head {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 4px 16px;
-}
-
-.branch-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  color: var(--accent-deep);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-.branch-pill b {
-  font-weight: 650;
-}
-
-.tier-axis {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 26px 0 16px;
+  gap: 38px;
 }
 
-.tier-axis b {
-  font: 700 12.5px var(--font-mono);
-  color: var(--ink);
-  background: #ffffff;
-  border: 1.5px solid var(--line);
-  border-radius: 10px;
-  padding: 4px 9px;
-  box-shadow: 0 2px 0 var(--line);
-}
-
-.tier-axis small {
-  font-size: 10.5px;
-  color: var(--subtle);
-  writing-mode: vertical-rl;
-  letter-spacing: 2px;
-}
-
-.map-cell {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 24px;
-  padding: 22px 4px 24px;
-  position: relative;
-  border-top: 1px dashed rgba(212, 200, 180, 0.55);
-}
-
-/* Smooth SVG Dependency Trails */
+/* Smart SVG Dependency Trails */
 .edges {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: -1;
+  z-index: 1;
   pointer-events: none;
   overflow: visible;
 }
 
 .edges path {
   fill: none;
-  stroke-width: 2;
   stroke-linecap: round;
-  opacity: 0.22;
   transition:
     opacity 0.22s ease,
     stroke-width 0.22s ease;
 }
 
+.edges .local {
+  stroke-width: 2;
+  opacity: 0.26;
+}
+
+.edges .cross {
+  stroke-width: 1.5;
+  opacity: 0.1;
+  stroke-dasharray: 4 5;
+}
+
 .edges .active {
-  stroke-width: 3.2;
-  opacity: 0.9;
+  stroke-width: 3;
+  opacity: 0.92;
+  stroke-dasharray: none;
 }
 
 .edges .muted {
-  opacity: 0.05;
+  stroke-width: 1.4;
+  opacity: 0.04;
 }
 
-/* Sculpted Circular RPG Skill Medallion Node */
-.skill-node {
+/* Zone Banners */
+.zone-block {
   position: relative;
   z-index: 2;
+}
+
+.zone-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.zone-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid var(--line-strong);
+  font: 700 12px var(--font-sans);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--line);
+}
+
+.zone-desc {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Zone 1: 4 Asymmetric Foundation Islands */
+.island-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.tree-island,
+.tree-track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px 20px;
+  border-radius: 22px;
+  background: rgba(255, 253, 249, 0.72);
+  border: 1.5px solid color-mix(in srgb, var(--accent-border) 55%, var(--line));
+  box-shadow: 0 6px 20px rgba(74, 58, 36, 0.035);
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.group-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-deep);
+  font-size: 12.5px;
+}
+
+.group-pill b {
+  font-weight: 700;
+}
+
+.group-stat {
+  font: 700 11.5px var(--font-mono);
+  color: var(--subtle);
+}
+
+.group-tagline {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--subtle);
+  margin: 8px 2px 16px;
+}
+
+.group-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 4px;
+}
+
+.node-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
+  gap: 10px 6px;
+}
+
+/* Zone 2: Central Convergence Hub + Keystone */
+.delivery-hub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  padding: 26px 20px 30px;
+  border-radius: 24px;
+  background: linear-gradient(160deg, rgba(255, 253, 249, 0.92), rgba(231, 246, 240, 0.56));
+  border: 1.5px solid var(--sage-border);
+  box-shadow: 0 10px 28px rgba(26, 155, 120, 0.06);
+}
+
+.delivery-ring-row {
+  width: 100%;
+  max-width: 780px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 18px 12px;
+}
+
+.keystone-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+/* Zone 3: 4 Asymmetric Specialization Tracks */
+.track-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+/* Sculpted Medallion Nodes */
+.skill-node {
+  position: relative;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 7px;
-  padding: 10px 6px 6px;
-  border-radius: 18px;
-  max-width: 164px;
-  width: 100%;
+  gap: 6px;
+  padding: 8px 6px 4px;
+  border-radius: 16px;
+  min-width: 82px;
+  max-width: 112px;
+}
+
+.skill-node.kind-keystone {
+  max-width: 160px;
+  padding: 12px 16px 8px;
+}
+
+.skill-node.kind-capstone {
+  max-width: 132px;
 }
 
 .skill-node:hover {
-  background: rgba(255, 255, 255, 0.85);
-}
-
-.skill-node.dim .gem-core {
-  background: #f6f2e8;
-  border-color: #e4dccd;
-  color: #bfb6a8;
-  box-shadow: 0 2px 0 #e9e2d4;
-}
-
-.skill-node.dim .ring-track {
-  stroke: #ece5d8;
-}
-
-.skill-node.dim .ring-fill {
-  opacity: 0.3;
-}
-
-.skill-node.dim .gem-tier {
-  background: #f9f6ee;
-  border-color: #e4dccd;
-  color: #b7aea0;
-}
-
-.skill-node.dim .node-label {
-  color: #aca396;
-  background: #f8f4ea;
-}
-
-.skill-node.dim .node-caption {
-  color: #c2b9ac;
-  background: #f8f4ea;
-  padding: 0 6px;
-  border-radius: 6px;
+  background: transparent;
 }
 
 .node-ribbon {
   position: absolute;
-  top: -8px;
+  top: -10px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 3;
+  z-index: 4;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -331,8 +332,6 @@
 
 .node-gem {
   position: relative;
-  width: 60px;
-  height: 60px;
   display: grid;
   place-items: center;
   transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.2, 1);
@@ -349,14 +348,25 @@
 .gem-ring {
   position: absolute;
   inset: 0;
-  width: 60px;
-  height: 60px;
+  width: 100%;
+  height: 100%;
   transform: rotate(-90deg);
 }
 
 .ring-track {
   fill: none;
   stroke: #e8e0d0;
+  stroke-width: 3.2;
+}
+
+.skill-node.kind-keystone .ring-track {
+  stroke: #b9e6d6;
+  stroke-width: 4;
+}
+
+.skill-node.kind-capstone .ring-track {
+  stroke: var(--accent-border);
+  opacity: 0.7;
   stroke-width: 3.5;
 }
 
@@ -368,14 +378,14 @@
 .ring-fill {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 4;
+  stroke-width: 3.8;
   stroke-linecap: round;
   transition: stroke-dashoffset 0.35s ease;
 }
 
 .gem-core {
-  width: 44px;
-  height: 44px;
+  width: calc(100% - 14px);
+  height: calc(100% - 14px);
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -388,6 +398,22 @@
     border-color 0.2s ease,
     color 0.2s ease,
     box-shadow 0.2s ease;
+}
+
+.skill-node.kind-keystone .gem-core {
+  background: linear-gradient(145deg, #ffffff, #effaf5);
+  border: 2.5px solid var(--sage);
+  color: var(--sage-deep);
+  box-shadow:
+    0 5px 0 var(--sage-border),
+    0 0 0 6px rgba(26, 155, 120, 0.1);
+}
+
+.skill-node.kind-capstone .gem-core {
+  background: linear-gradient(145deg, #ffffff, var(--accent-soft));
+  border: 2px solid var(--accent-border);
+  color: var(--accent-deep);
+  box-shadow: 0 4px 0 var(--accent-border);
 }
 
 .skill-node.learning .gem-core {
@@ -411,7 +437,7 @@
   color: var(--accent);
   box-shadow:
     0 3px 0 var(--accent-border),
-    0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent);
+    0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .skill-node.unlocked .gem-core {
@@ -421,71 +447,69 @@
   box-shadow: 0 4px 0 var(--accent-deep);
 }
 
-.gem-tier {
-  position: absolute;
-  bottom: -2px;
-  right: -3px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: #ffffff;
-  border: 1.5px solid var(--line-strong);
-  font: 700 9px var(--font-mono);
-  color: var(--muted);
+/* Dimmed non-path state — opaque warm stone so SVG trails never bleed through */
+.skill-node.dim .gem-core {
+  background: #f6f2e8;
+  border-color: #e4dccd;
+  color: #bfb6a8;
+  box-shadow: 0 2px 0 #e9e2d4;
 }
 
-.skill-node.unlocked .gem-tier,
-.skill-node.highlight .gem-tier {
-  border-color: var(--accent);
-  color: var(--accent-deep);
+.skill-node.dim .ring-track {
+  stroke: #ece5d8;
+}
+
+.skill-node.dim .ring-fill {
+  opacity: 0.25;
+}
+
+.skill-node.dim .node-label {
+  color: #aea598;
+  background: #faf6ee;
+}
+
+.skill-node.dim .node-caption {
+  color: #c5bdb0;
 }
 
 .node-label {
   font-size: 12.5px;
   font-weight: 650;
-  line-height: 1.4;
+  line-height: 1.3;
   color: var(--ink);
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: rgba(251, 247, 239, 0.94);
-  text-wrap: balance;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(255, 253, 249, 0.92);
+}
+
+.skill-node.kind-keystone .node-label {
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  background: transparent;
+}
+
+.skill-node.kind-keystone .node-caption {
+  background: transparent;
+}
+
+.skill-node.kind-capstone .node-label {
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .node-caption {
   font-size: 10.5px;
-  font-weight: 500;
-  color: var(--subtle);
+  font-weight: 600;
+  color: var(--accent-deep);
   padding: 0 6px;
   border-radius: 6px;
-  background: rgba(251, 247, 239, 0.92);
-}
-
-.skill-node.unlocked .node-caption,
-.skill-node.learning .node-caption {
-  color: var(--accent-deep);
-  font-weight: 600;
-}
-
-/* Single Branch Cozy Layout */
-.map-grid.single {
-  grid-template-columns: 64px minmax(0, 1fr);
-  max-width: 780px;
-  margin: auto;
-}
-
-.single .map-cell {
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: space-around;
-  padding: 26px 14px;
-}
-
-.single .branch-head {
-  justify-content: flex-start;
-  padding-left: 14px;
+  background: rgba(255, 253, 249, 0.9);
 }
 
 .empty-map {
-  grid-column: 1 / -1;
   min-height: 220px;
   display: grid;
   align-content: center;
@@ -531,6 +555,13 @@
   color: var(--subtle);
 }
 
+@media (max-width: 1120px) {
+  .island-grid,
+  .track-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 680px) {
   .atlas {
     margin-top: 26px;
@@ -540,17 +571,13 @@
   }
   .map-canvas-wrap {
     border-radius: 22px;
-    padding: 12px 10px 18px;
+    padding: 18px 12px 24px;
   }
-  .map-grid.single {
-    grid-template-columns: 44px minmax(0, 1fr);
-    column-gap: 6px;
+  .island-grid,
+  .track-grid {
+    grid-template-columns: 1fr;
   }
-  .single .map-cell {
-    gap: 14px;
-    padding: 20px 6px;
-  }
-  .skill-node {
-    max-width: 132px;
+  .organic-tree {
+    gap: 28px;
   }
 }

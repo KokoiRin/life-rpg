@@ -3,11 +3,10 @@ import { Check, ChevronRight, Circle, CircleDot, Flag, PinOff, Save } from 'luci
 import { Toast } from '../../components/Toast'
 import { Modal } from '../../components/Modal'
 import {
-  branches,
   getDirectUnlockIds,
+  groups,
   nodes,
-  tierDescriptions,
-  tierNames,
+  zones,
   type NodeStatus,
   type Progress,
   type SkillNode,
@@ -79,7 +78,8 @@ export function NodeDetailDrawer({
 
   const progress = save.progress[node.id]
   const status: NodeStatus = progress?.status ?? 'idle'
-  const branch = branches.find((b) => b.id === node.branchId)
+  const group = groups.find((g) => g.id === node.groupId)
+  const zone = zones.find((z) => z.id === node.zone)
   const downstream = getDirectUnlockIds(node.id, nodes)
   const pinned = save.destination?.kind === 'node' && save.destination.nodeId === node.id
   const [note, setNote] = useState(progress?.note ?? '')
@@ -91,15 +91,16 @@ export function NodeDetailDrawer({
       title={node.name}
       onClose={onClose}
       kicker={
-        <div className="drawer-kicker" style={accent(branch?.id ?? 'runtime')}>
+        <div className="drawer-kicker" style={accent(group?.id ?? 'lang-async')}>
           <i />
-          {branch?.name}
-          <span> / </span>T{node.tier} · {tierNames[node.tier]}
+          {zone?.name}
+          <span> / </span>
+          {group?.name}
         </div>
       }
     >
       <p className="drawer-lead">{node.summary}</p>
-      <p className="drawer-tier-note">{tierDescriptions[node.tier]}</p>
+      {group && <p className="drawer-tier-note">{group.tagline}</p>}
 
       <div className="drawer-quick-row">
         <button
@@ -144,7 +145,7 @@ export function NodeDetailDrawer({
         {downstream.length ? (
           <JumpChips ids={downstream} progress={save.progress} onOpen={onOpen} />
         ) : (
-          <small>已经是这条分支的高阶终点。</small>
+          <small>已经是这条专精路线的顶峰节点。</small>
         )}
       </section>
 
