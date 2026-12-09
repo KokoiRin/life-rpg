@@ -6,25 +6,26 @@ import {
   restoreSave,
   SCHEMA_VERSION,
   storageKey,
+  validDestination,
   type Destination,
   type SaveData,
 } from '..'
 
 const example: SaveData = {
-  schemaVersion: 4,
-  destination: { kind: 'node', nodeId: 'runtime-memory' },
+  schemaVersion: 5,
+  destination: { kind: 'node', nodeId: 'memory-opt' },
   progress: {
-    'runtime-memory': { status: 'mastered', note: '', updatedAt: '2026-01-01T00:00:00Z' },
-    'kotlin-core': { status: 'learning', note: '练习用密封类描述加载状态' },
-    'ai-workflow': { status: 'idle', note: '记录验收方式' },
+    'memory-opt': { status: 'mastered', note: '', updatedAt: '2026-01-01T00:00:00Z' },
+    kotlin: { status: 'learning', note: '练习用密封类描述加载状态' },
+    'ai-collab': { status: 'idle', note: '记录验收方式' },
   },
 }
 
-it('creates fresh defaults for the versioned v4 storage key', () => {
-  expect(SCHEMA_VERSION).toBe(4)
-  expect(storageKey).toBe('life-rpg-skill-tree-v4')
+it('creates fresh defaults for the versioned v5 storage key', () => {
+  expect(SCHEMA_VERSION).toBe(5)
+  expect(storageKey).toBe('life-rpg-skill-tree-v5')
   const save = emptySave()
-  expect(save).toEqual({ schemaVersion: 4, progress: {}, destination: null })
+  expect(save).toEqual({ schemaVersion: 5, progress: {}, destination: null })
   expect(save.progress).not.toBe(emptySave().progress)
 })
 
@@ -35,25 +36,37 @@ const destinations: Destination[] = [
 ]
 it.each(destinations)('round-trips sparse progress with destination %j', (destination) => {
   const save = { ...example, destination }
+  expect(validDestination(destination)).toBe(true)
   expect(importSave(exportSave(save))).toEqual({ ok: true, save })
   expect(restoreSave(save)).toEqual(save)
+})
+
+it.each([
+  undefined,
+  [],
+  { kind: 'stage', stageId: 'stage-6' },
+  { kind: 'node', nodeId: 'kotlin-core' },
+  { kind: 'node', nodeId: '__proto__' },
+  { kind: 'node', nodeId: 'kotlin', stageId: 'stage-1' },
+])('rejects invalid destination %j', (destination) => {
+  expect(validDestination(destination)).toBe(false)
 })
 
 it('normalizes notes on import and restore while preserving whole Unicode code points', () => {
   const untrimmed = {
     ...example,
     progress: {
-      'kotlin-core': { status: 'learning', note: '  ' + '🌱'.repeat(501) + '  ' },
-      'ai-workflow': { status: 'idle', note: ' \n\t ' },
-      'list-ui': { status: 'mastered', note: '字'.repeat(499) + '  下一步' },
+      kotlin: { status: 'learning', note: '  ' + '🌱'.repeat(501) + '  ' },
+      'ai-collab': { status: 'idle', note: ' \n\t ' },
+      recyclerview: { status: 'mastered', note: '字'.repeat(499) + '  下一步' },
     },
   }
   const save = {
     ...example,
     progress: {
-      'kotlin-core': { status: 'learning', note: '🌱'.repeat(500) },
-      'ai-workflow': { status: 'idle', note: '' },
-      'list-ui': { status: 'mastered', note: '字'.repeat(499) },
+      kotlin: { status: 'learning', note: '🌱'.repeat(500) },
+      'ai-collab': { status: 'idle', note: '' },
+      recyclerview: { status: 'mastered', note: '字'.repeat(499) },
     },
   }
   expect(importSave(JSON.stringify(untrimmed))).toEqual({ ok: true, save })
@@ -62,22 +75,22 @@ it('normalizes notes on import and restore while preserving whole Unicode code p
 
 it('distinguishes malformed JSON from unsupported save versions', () => {
   expect(importSave('{')).toEqual({ ok: false, error: expect.stringContaining('JSON') })
-  for (const input of ['null', '{}', '{"schemaVersion":3}', '{"schemaVersion":5}']) {
-    expect(importSave(input)).toEqual({ ok: false, error: expect.stringContaining('版本') })
+  for (const input of ['null', '{}', '{"schemaVersion":4}', '{"schemaVersion":6}']) {
+    expect(importSave(input)).toEqual({ ok: false, error: expect.stringContaining('v0.5') })
   }
 })
 
 it.each([
   undefined,
   [],
-  { ...example, schemaVersion: 3 },
-  { ...example, schemaVersion: '4' },
-  { schemaVersion: 4 },
+  { ...example, schemaVersion: 4 },
+  { ...example, schemaVersion: '5' },
+  { schemaVersion: 5 },
   { ...example, progress: [] },
   { ...example, destination: { kind: 'stage', stageId: 'stage-9' } },
   { ...example, destination: { kind: 'node', nodeId: 'missing' } },
   { ...example, destination: { kind: 'chapter', chapterId: 'ch-1' } },
-  { ...example, destination: { kind: 'node', nodeId: 'kotlin-core', stageId: 'stage-1' } },
+  { ...example, destination: { kind: 'node', nodeId: 'kotlin', stageId: 'stage-1' } },
   { ...example, progress: { ghost: { status: 'idle', note: '' } } },
   { ...example, extra: true },
 ])('falls back to an empty save for incompatible data %#', (value) => {
@@ -95,10 +108,10 @@ it.each([
   { status: 'idle', note: '', updatedAt: null },
   { status: 'mastered', note: '', unlocked: true },
 ])('rejects invalid progress without returning partial data %#', (entry) => {
-  const value = { ...example, progress: { ...example.progress, 'list-ui': entry } }
+  const value = { ...example, progress: { ...example.progress, recyclerview: entry } }
   expect(importSave(JSON.stringify(value))).toEqual({
     ok: false,
-    error: expect.stringContaining('list-ui'),
+    error: expect.stringContaining('recyclerview'),
   })
   expect(restoreSave(value)).toEqual(emptySave())
 })

@@ -13,77 +13,115 @@ import {
 const mastered: NodeProgress = { status: 'mastered', note: '' }
 const learning: NodeProgress = { status: 'learning', note: '' }
 
-it('finds transitive ancestors across branches and deduplicates shared prerequisites', () => {
-  expect(getAncestorIds(['local-storage', 'render-jank', 'list-ui'], nodes)).toEqual(
-    new Set(['network-cache', 'coroutines-flow', 'kotlin-core', 'list-ui', 'lifecycle-state']),
+const deliveryNodeIds = [
+  'kotlin',
+  'coroutines',
+  'flow',
+  'lifecycle',
+  'compose',
+  'okhttp',
+  'debug-tools',
+  'gradle-basics',
+  'ai-collab',
+  'mvvm-mvi',
+  'di',
+  'unit-testing',
+  'release-ops',
+  'independent-delivery',
+]
+
+it('finds transitive ancestors through the keystone and deduplicates shared prerequisites', () => {
+  expect(getAncestorIds(['ndk-native', 'tech-owner'], nodes)).toEqual(
+    new Set([
+      ...deliveryNodeIds,
+      'java-concurrency',
+      'handler-looper',
+      'art-gc',
+      'binder-ipc',
+      'tech-design',
+      'cross-team',
+      'on-device-ai',
+    ]),
   )
-  expect(getAncestorIds(['kotlin-core', 'missing'], nodes)).toEqual(new Set())
+  expect(getAncestorIds(['kotlin', 'missing'], nodes)).toEqual(new Set())
 })
 
-it('finds immediate downstream nodes in catalog order', () => {
-  expect(getDirectUnlockIds('coroutines-flow', nodes)).toEqual([
-    'concurrency-model',
-    'local-storage',
-    'kmp-multiplatform',
+it('finds only immediate downstream nodes in catalog order', () => {
+  expect(getDirectUnlockIds('independent-delivery', nodes)).toEqual([
+    'perfetto',
+    'handler-looper',
+    'modularization',
+    'tech-design',
+    'on-device-ai',
   ])
-  expect(getDirectUnlockIds('direction-owner', nodes)).toEqual([])
+  expect(getDirectUnlockIds('tech-owner', nodes)).toEqual([])
   expect(getDirectUnlockIds('missing', nodes)).toEqual([])
 })
 
 describe('navigation plans', () => {
-  const destination = { kind: 'node', nodeId: 'local-storage' } as const
-
-  it('highlights only the node and its prerequisites, with a hint for the first available skill', () => {
-    expect(computeNavigationPlan(destination, nodes, stages, {})).toEqual({
-      highlightedNodeIds: new Set([
-        'kotlin-core',
-        'coroutines-flow',
-        'network-cache',
-        'local-storage',
-      ]),
+  it('highlights the keystone path into a specialization, including the exact prerequisite edges', () => {
+    expect(computeNavigationPlan({ kind: 'node', nodeId: 'perfetto' }, nodes, stages, {})).toEqual({
+      highlightedNodeIds: new Set([...deliveryNodeIds, 'perfetto']),
       highlightedEdgeKeys: new Set([
-        'kotlin-core->coroutines-flow',
-        'network-cache->local-storage',
-        'coroutines-flow->local-storage',
+        'kotlin->coroutines',
+        'coroutines->flow',
+        'kotlin->compose',
+        'lifecycle->compose',
+        'coroutines->okhttp',
+        'flow->mvvm-mvi',
+        'lifecycle->mvvm-mvi',
+        'compose->mvvm-mvi',
+        'mvvm-mvi->di',
+        'mvvm-mvi->unit-testing',
+        'ai-collab->unit-testing',
+        'debug-tools->release-ops',
+        'gradle-basics->release-ops',
+        'okhttp->release-ops',
+        'mvvm-mvi->independent-delivery',
+        'di->independent-delivery',
+        'unit-testing->independent-delivery',
+        'release-ops->independent-delivery',
+        'independent-delivery->perfetto',
       ]),
       masteredCount: 0,
-      remainingCount: 4,
-      frontierNodeIds: ['kotlin-core', 'network-cache'],
-      nextStepHint: '先看看「Kotlin 核心表达」',
+      remainingCount: 15,
+      frontierNodeIds: ['kotlin', 'lifecycle', 'debug-tools', 'gradle-basics', 'ai-collab'],
+      nextStepHint: '先看看「Kotlin」',
     })
   })
 
-  it('uses mastery to advance the frontier and counts only progress on the highlighted path', () => {
+  it('moves the frontier from the keystone to specialization and counts only path progress', () => {
+    const destination = { kind: 'node', nodeId: 'perfetto' } as const
     const progress = {
-      'kotlin-core': mastered,
-      'coroutines-flow': learning,
-      'network-cache': mastered,
-      'runtime-memory': mastered,
+      ...Object.fromEntries(deliveryNodeIds.map((id) => [id, mastered])),
+      'independent-delivery': learning,
+      'java-concurrency': mastered,
     }
     expect(computeNavigationPlan(destination, nodes, stages, progress)).toMatchObject({
-      masteredCount: 2,
+      masteredCount: 13,
       remainingCount: 2,
-      frontierNodeIds: ['coroutines-flow'],
-      nextStepHint: '先看看「协程与 Flow 异步流」',
+      frontierNodeIds: ['independent-delivery'],
+      nextStepHint: '先看看「独立交付」',
     })
     expect(
       computeNavigationPlan(destination, nodes, stages, {
         ...progress,
-        'coroutines-flow': mastered,
+        'independent-delivery': mastered,
       }),
     ).toMatchObject({
-      masteredCount: 3,
+      masteredCount: 14,
       remainingCount: 1,
-      frontierNodeIds: ['local-storage'],
+      frontierNodeIds: ['perfetto'],
+      nextStepHint: '先看看「Perfetto」',
     })
     expect(
       computeNavigationPlan(destination, nodes, stages, {
         ...progress,
-        'coroutines-flow': mastered,
-        'local-storage': mastered,
+        'independent-delivery': mastered,
+        perfetto: mastered,
       }),
     ).toMatchObject({
-      masteredCount: 4,
+      masteredCount: 15,
       remainingCount: 0,
       frontierNodeIds: [],
       nextStepHint: '这条路上的节点都已掌握',
@@ -92,47 +130,46 @@ describe('navigation plans', () => {
 
   it('keeps unfinished prerequisites in the path when the destination is already mastered', () => {
     expect(
-      computeNavigationPlan(destination, nodes, stages, { 'local-storage': mastered }),
+      computeNavigationPlan({ kind: 'node', nodeId: 'flow' }, nodes, stages, { flow: mastered }),
     ).toMatchObject({
+      highlightedNodeIds: new Set(['kotlin', 'coroutines', 'flow']),
       masteredCount: 1,
-      remainingCount: 3,
-      frontierNodeIds: ['kotlin-core', 'network-cache'],
+      remainingCount: 2,
+      frontierNodeIds: ['kotlin'],
     })
   })
 
-  it('combines overlapping stage targets and their edges across branches', () => {
-    expect(
-      computeNavigationPlan({ kind: 'stage', stageId: 'stage-2' }, nodes, stages, {
-        'kotlin-core': mastered,
-        'network-cache': mastered,
-        'lifecycle-state': mastered,
-      }),
-    ).toEqual({
+  it('joins the stage-5 targets across two specialization groups without double-counting delivery', () => {
+    const progress = Object.fromEntries(deliveryNodeIds.map((id) => [id, mastered]))
+    const plan = computeNavigationPlan(
+      { kind: 'stage', stageId: 'stage-5' },
+      nodes,
+      stages,
+      progress,
+    )
+
+    expect(plan).toMatchObject({
       highlightedNodeIds: new Set([
-        'kotlin-core',
-        'coroutines-flow',
-        'lifecycle-state',
-        'list-ui',
-        'network-cache',
-        'local-storage',
-        'app-architecture',
-        'ai-workflow',
-        'testing-delivery',
+        ...deliveryNodeIds,
+        'java-concurrency',
+        'handler-looper',
+        'art-gc',
+        'binder-ipc',
+        'ndk-native',
+        'tech-design',
+        'on-device-ai',
+        'cross-team',
+        'tech-owner',
       ]),
-      highlightedEdgeKeys: new Set([
-        'kotlin-core->coroutines-flow',
-        'lifecycle-state->list-ui',
-        'kotlin-core->list-ui',
-        'network-cache->local-storage',
-        'coroutines-flow->local-storage',
-        'ai-workflow->testing-delivery',
-        'app-architecture->testing-delivery',
-      ]),
-      masteredCount: 3,
-      remainingCount: 6,
-      frontierNodeIds: ['coroutines-flow', 'list-ui', 'app-architecture', 'ai-workflow'],
-      nextStepHint: '先看看「协程与 Flow 异步流」',
+      masteredCount: 14,
+      remainingCount: 9,
+      frontierNodeIds: ['java-concurrency', 'tech-design', 'on-device-ai'],
     })
+    expect(plan.highlightedEdgeKeys.size).toBe(30)
+    expect(plan.highlightedEdgeKeys).toContain('independent-delivery->handler-looper')
+    expect(plan.highlightedEdgeKeys).toContain('independent-delivery->tech-design')
+    expect(plan.highlightedEdgeKeys).toContain('binder-ipc->ndk-native')
+    expect(plan.highlightedEdgeKeys).toContain('on-device-ai->tech-owner')
   })
 
   const unavailable: Destination[] = [
@@ -141,7 +178,7 @@ describe('navigation plans', () => {
     { kind: 'stage', stageId: 'missing' },
   ]
   it.each(unavailable)('offers a destination prompt for %j', (target) => {
-    expect(computeNavigationPlan(target, nodes, stages, { 'kotlin-core': mastered })).toEqual({
+    expect(computeNavigationPlan(target, nodes, stages, { kotlin: mastered })).toEqual({
       highlightedNodeIds: new Set(),
       highlightedEdgeKeys: new Set(),
       masteredCount: 0,
@@ -152,16 +189,11 @@ describe('navigation plans', () => {
   })
 
   it('reports unfinished work when a custom path has no reachable frontier', () => {
-    const incompleteCatalog = nodes.filter((node) => node.id !== 'kotlin-core')
+    const incompleteCatalog = nodes.filter((node) => node.id !== 'kotlin')
     expect(
-      computeNavigationPlan(
-        { kind: 'node', nodeId: 'coroutines-flow' },
-        incompleteCatalog,
-        stages,
-        {},
-      ),
+      computeNavigationPlan({ kind: 'node', nodeId: 'coroutines' }, incompleteCatalog, stages, {}),
     ).toMatchObject({
-      highlightedNodeIds: new Set(['coroutines-flow']),
+      highlightedNodeIds: new Set(['coroutines']),
       highlightedEdgeKeys: new Set(),
       masteredCount: 0,
       remainingCount: 1,
@@ -172,27 +204,28 @@ describe('navigation plans', () => {
 })
 
 describe('progress summary', () => {
-  it('counts mastered and learning catalog nodes and selects the first unfinished stage', () => {
+  it('counts known statuses and selects the first stage with unfinished targets', () => {
     expect(computeProgressSummary(nodes, stages, {})).toEqual({
-      nodeCount: 20,
+      nodeCount: 39,
       masteredCount: 0,
       learningCount: 0,
       activeStage: stages[0],
     })
     expect(
       computeProgressSummary(nodes, stages, {
-        'kotlin-core': mastered,
-        'lifecycle-state': mastered,
-        'network-cache': mastered,
-        'app-architecture': mastered,
-        'coroutines-flow': learning,
-        'list-ui': { status: 'idle', note: '稍后练习' },
-        'direction-owner': mastered,
+        kotlin: mastered,
+        lifecycle: mastered,
+        recyclerview: mastered,
+        okhttp: mastered,
+        'debug-tools': mastered,
+        coroutines: learning,
+        'independent-delivery': { status: 'idle', note: '稍后练习' },
+        'tech-owner': mastered,
         'removed-node': learning,
       }),
     ).toEqual({
-      nodeCount: 20,
-      masteredCount: 5,
+      nodeCount: 39,
+      masteredCount: 6,
       learningCount: 1,
       activeStage: stages[1],
     })
@@ -201,8 +234,8 @@ describe('progress summary', () => {
   it('keeps the final stage active after completion and handles an empty catalog', () => {
     const progress = Object.fromEntries(nodes.map((node) => [node.id, mastered]))
     expect(computeProgressSummary(nodes, stages, progress)).toEqual({
-      nodeCount: 20,
-      masteredCount: 20,
+      nodeCount: 39,
+      masteredCount: 39,
       learningCount: 0,
       activeStage: stages.at(-1),
     })

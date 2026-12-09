@@ -30,7 +30,7 @@ interface SkillTreeStore {
   dismissToast: () => void
 }
 
-type Persisted = { save: SaveData }
+type Persisted = Pick<SkillTreeStore, 'save'>
 
 const statusLabels: Record<NodeStatus, string> = {
   idle: '未接触',
@@ -110,13 +110,13 @@ export function createSkillTreeStore(
         version: SCHEMA_VERSION,
         storage,
         partialize: ({ save }) => ({ save }),
+        // Earlier catalogs used different node IDs, so an incompatible save starts fresh.
         migrate: () => ({ save: emptySave() }),
-        merge: (stored, current) => ({
-          ...current,
-          save: restoreSave(
-            stored && typeof stored === 'object' && 'save' in stored ? stored.save : undefined,
-          ),
-        }),
+        merge: (stored, current) => {
+          const save =
+            stored && typeof stored === 'object' && 'save' in stored ? stored.save : undefined
+          return { ...current, save: restoreSave(save) }
+        },
       },
     ),
   )

@@ -31,9 +31,9 @@ it('exposes a hook backed by the same initial store contract', () => {
   })
 })
 
-it('switches between all three statuses immediately and preserves notes on a high-tier node', () => {
+it('switches between all three statuses immediately and preserves notes on a specialization capstone', () => {
   const { get, open } = setup()
-  const id = 'direction-owner'
+  const id = 'tech-owner'
   get().setNodeStatus(id, 'mastered')
   expect(get().save.progress).toEqual({
     [id]: { status: 'mastered', note: '', updatedAt: '2026-01-01T00:00:00.000Z' },
@@ -60,7 +60,7 @@ it('switches between all three statuses immediately and preserves notes on a hig
 
 it('creates optional notes on untouched nodes, limits their length, and supports clearing them', () => {
   const { get, open } = setup()
-  const id = 'kotlin-core'
+  const id = 'kotlin'
   get().setNodeNote(id, ' \n ' + '🌱'.repeat(500) + '额外内容\t ')
   expect(open().getState().save.progress[id]).toMatchObject({
     status: 'idle',
@@ -99,7 +99,7 @@ it('pins both destination kinds, persists data only, and clears the pinned desti
   expect(open().getState().toast).toBeNull()
   expect(JSON.parse(memory.get(storageKey) ?? 'null')).toEqual({
     state: { save: current.save },
-    version: 4,
+    version: 5,
   })
 
   get().clearDestination()
@@ -109,8 +109,8 @@ it('pins both destination kinds, persists data only, and clears the pinned desti
 
 it('imports atomically, round-trips progress after reset, and dismisses toasts', () => {
   const { get, open, memory } = setup()
-  get().setNodeStatus('runtime-memory', 'mastered')
-  get().setNodeNote('local-storage', '先画数据流')
+  get().setNodeStatus('memory-opt', 'mastered')
+  get().setNodeNote('local-db', '先画数据流')
   get().pinDestination({ kind: 'stage', stageId: 'stage-3' })
   const original = get().save
   const json = get().exportJson()
@@ -120,7 +120,10 @@ it('imports atomically, round-trips progress after reset, and dismisses toasts',
   expect(JSON.parse(json)).toEqual(original)
 
   expect(get().importJson('{')).toBeTruthy()
-  expect(get().importJson('{"schemaVersion":3}')).toBeTruthy()
+  expect(get().importJson(JSON.stringify({ ...original, schemaVersion: 4 }))).toBeTruthy()
+  expect(
+    get().importJson(JSON.stringify({ ...original, progress: { 'kotlin-core': {} } })),
+  ).toBeTruthy()
   expect(get().save).toBe(original)
   expect(get().toast).toBe(exportToast)
   expect(memory.get(storageKey)).toBe(persisted)
@@ -136,31 +139,34 @@ it('imports atomically, round-trips progress after reset, and dismisses toasts',
   expect(get().save).toEqual(original)
 })
 
+const persistedSave = {
+  ...emptySave(),
+  progress: { 'arch-evolution': { status: 'mastered', note: '' } },
+} satisfies SaveData
+
 it.each([
   '{',
-  JSON.stringify({ state: { save: emptySave() }, version: 3 }),
-  JSON.stringify({ state: { save: emptySave() }, version: 5 }),
-  JSON.stringify({ state: { save: { ...emptySave(), schemaVersion: 3 } }, version: 4 }),
-  JSON.stringify({ state: { save: { ...emptySave(), progress: { bogus: {} } } }, version: 4 }),
-  JSON.stringify({ state: null, version: 4 }),
+  JSON.stringify({ state: { save: persistedSave }, version: 4 }),
+  JSON.stringify({ state: { save: persistedSave }, version: 6 }),
+  JSON.stringify({ state: { save: { ...persistedSave, schemaVersion: 4 } }, version: 5 }),
+  JSON.stringify({ state: { save: { ...emptySave(), progress: { bogus: {} } } }, version: 5 }),
+  JSON.stringify({ state: null, version: 5 }),
 ])('recovers from invalid persisted state and accepts later edits %#', (initial) => {
   const { get, open } = setup({ [storageKey]: initial })
   expect(get().save).toEqual(emptySave())
-  get().setNodeStatus('modular-build', 'learning')
-  expect(open().getState().save.progress['modular-build']?.status).toBe('learning')
+  get().setNodeStatus('modularization', 'learning')
+  expect(open().getState().save.progress['modularization']?.status).toBe('learning')
 })
 
-it('starts fresh from the new key and leaves v3 local data intact', () => {
-  const oldKey = 'life-rpg-skill-tree-v3'
+it('starts fresh from the v5 key and leaves v4 local data intact', () => {
+  const oldKey = 'life-rpg-skill-tree-v4'
   const legacy = JSON.stringify({
-    state: {
-      save: { schemaVersion: 3, progress: { 'kt-core': { unlocked: true } }, destination: null },
-    },
-    version: 3,
+    state: { save: { ...persistedSave, schemaVersion: 4 } },
+    version: 4,
   })
   const { get, memory } = setup({ [oldKey]: legacy })
   expect(get().save).toEqual(emptySave())
-  get().setNodeStatus('kotlin-core', 'learning')
+  get().setNodeStatus('kotlin', 'learning')
   expect(memory.has(storageKey)).toBe(true)
   expect(memory.get(oldKey)).toBe(legacy)
 })

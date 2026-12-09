@@ -1,21 +1,34 @@
-import type { Branch, CareerStage, Destination, Progress, SkillNode } from './types'
+import { zones } from './catalog'
+import type { CareerStage, Destination, Progress, SkillGroup, SkillNode } from './types'
 
 export function validateCatalog(
-  branches: readonly Branch[],
+  groups: readonly SkillGroup[],
   nodes: readonly SkillNode[],
   stages: readonly CareerStage[],
 ): string[] {
   const errors: string[] = []
   const allIds = new Set<string>()
-  for (const { id } of [...branches, ...nodes, ...stages]) {
+  for (const { id } of [...groups, ...nodes, ...stages]) {
     if (allIds.has(id)) errors.push('Duplicate ID: ' + id)
     allIds.add(id)
   }
 
   const known = new Map(nodes.map((node) => [node.id, node]))
-  const branchIds = new Set(branches.map((branch) => branch.id))
+  const groupById = new Map(groups.map((group) => [group.id, group]))
+  const zoneIds = new Set(zones.map((zone) => zone.id))
+  for (const group of groups) {
+    if (!zoneIds.has(group.zone))
+      errors.push('Unknown zone for group ' + group.id + ': ' + group.zone)
+  }
   for (const node of nodes) {
-    if (!branchIds.has(node.branchId)) errors.push('Unknown branch: ' + node.branchId)
+    const group = groupById.get(node.groupId)
+    if (!group) errors.push('Unknown group: ' + node.groupId)
+    if (!zoneIds.has(node.zone)) errors.push('Unknown zone for node ' + node.id + ': ' + node.zone)
+    if (group && group.zone !== node.zone) {
+      errors.push(
+        'Group zone mismatch for node ' + node.id + ': ' + node.zone + ' vs ' + group.zone,
+      )
+    }
     for (const id of node.prerequisites) {
       if (!known.has(id)) errors.push('Unknown prerequisite: ' + id)
     }

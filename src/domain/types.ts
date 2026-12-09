@@ -1,16 +1,31 @@
-export type BranchId = 'runtime' | 'ui' | 'stability' | 'arch' | 'leverage'
-export type Tier = 1 | 2 | 3 | 4
+export type ZoneId = 'foundation' | 'delivery' | 'specialization'
 
-export interface Branch {
-  id: BranchId
+export type GroupId =
+  | 'lang-async'
+  | 'ui-system'
+  | 'data-device'
+  | 'dev-tooling'
+  | 'engineering'
+  | 'spec-perf'
+  | 'spec-system'
+  | 'spec-arch'
+  | 'spec-leverage'
+
+export type NodeKind = 'skill' | 'keystone' | 'capstone'
+
+export interface SkillGroup {
+  id: GroupId
+  zone: ZoneId
   name: string
+  tagline: string
   color: string
 }
 
 export interface SkillNode {
   id: string
-  branchId: BranchId
-  tier: Tier
+  groupId: GroupId
+  zone: ZoneId
+  kind: NodeKind
   name: string
   summary: string
   prerequisites: string[]
@@ -39,7 +54,7 @@ export interface NodeProgress {
 export type Progress = Partial<Record<string, NodeProgress>>
 
 export interface SaveData {
-  schemaVersion: 4
+  schemaVersion: 5
   progress: Progress
   destination: Destination
 }

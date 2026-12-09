@@ -2,8 +2,8 @@ import { nodes, stages } from './catalog'
 import { isNodeStatus, normalizeNote } from './progress'
 import type { Destination, Progress, SaveData } from './types'
 
-export const SCHEMA_VERSION = 4
-export const storageKey = 'life-rpg-skill-tree-v4'
+export const SCHEMA_VERSION = 5
+export const storageKey = 'life-rpg-skill-tree-v5'
 
 export function emptySave(): SaveData {
   return { schemaVersion: SCHEMA_VERSION, progress: {}, destination: null }
@@ -42,7 +42,7 @@ type SaveResult = { ok: true; save: SaveData } | { ok: false; error: string }
 
 export function validateSave(value: unknown): SaveResult {
   if (!isRecord(value) || value.schemaVersion !== SCHEMA_VERSION) {
-    return { ok: false, error: '存档版本不兼容，请选择 v0.4 导出的 JSON。' }
+    return { ok: false, error: '存档版本不兼容，请选择 v0.' + SCHEMA_VERSION + ' 导出的 JSON。' }
   }
   if (
     !hasOnlyKeys(value, ['schemaVersion', 'progress', 'destination']) ||
