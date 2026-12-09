@@ -1,9 +1,11 @@
-import { Award, Check, Crown, Flag, Sparkles } from 'lucide-react'
+import { Check, Flag, Sparkles } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import type { NodeProgress, SkillNode } from '../../domain'
-import { groupIcons } from './presentation'
+import { accent, branchIcons } from './presentation'
 
 export function NodeCard({
   node,
+  style,
   progress,
   frontier,
   pinned,
@@ -13,6 +15,7 @@ export function NodeCard({
   onHover,
 }: {
   node: SkillNode
+  style: CSSProperties
   progress?: NodeProgress
   frontier: boolean
   pinned: boolean
@@ -21,25 +24,25 @@ export function NodeCard({
   onOpen: (id: string) => void
   onHover: (id: string | null) => void
 }) {
-  const Icon = groupIcons[node.groupId]
+  const Icon = branchIcons[node.branchId]
   const status = progress?.status ?? 'idle'
   const mastered = status === 'mastered'
   const learning = status === 'learning'
-  const isKeystone = node.kind === 'keystone'
-  const isCapstone = node.kind === 'capstone'
+  const isRoot = node.parentId === null
 
-  const size = isKeystone ? 76 : isCapstone ? 64 : 54
-  const radius = size / 2 - 4
+  const size = isRoot ? 56 : 46
+  const radius = size / 2 - 3.5
   const circumference = 2 * Math.PI * radius
-  const ratio = mastered ? 1 : learning ? 0.52 : 0
+  const ratio = mastered ? 1 : learning ? 0.54 : 0
   const dashOffset = circumference * (1 - ratio)
 
   return (
     <button
       data-node-id={node.id}
+      style={{ ...accent(node.branchId), ...style }}
       className={[
-        'skill-node',
-        'kind-' + node.kind,
+        'tree-node',
+        isRoot ? 'is-root' : '',
         dim ? 'dim' : '',
         frontier ? 'frontier' : '',
         highlight ? 'highlight' : '',
@@ -57,12 +60,12 @@ export function NodeCard({
     >
       {pinned && (
         <span className="node-ribbon ribbon-pin">
-          <Flag size={10} /> 目标
+          <Flag size={9} /> 目标
         </span>
       )}
       {!pinned && frontier && (
         <span className="node-ribbon ribbon-next">
-          <Sparkles size={10} /> 眼前可看
+          <Sparkles size={9} /> 下一步
         </span>
       )}
 
@@ -82,24 +85,14 @@ export function NodeCard({
         </svg>
         <span className="gem-core">
           {mastered ? (
-            <Check size={isKeystone ? 26 : 19} strokeWidth={2.7} />
-          ) : isKeystone ? (
-            <Award size={26} strokeWidth={1.9} />
-          ) : isCapstone ? (
-            <Crown size={21} strokeWidth={1.9} />
+            <Check size={isRoot ? 21 : 17} strokeWidth={2.8} />
           ) : (
-            <Icon size={18} strokeWidth={1.9} />
+            <Icon size={isRoot ? 21 : 16} strokeWidth={2} />
           )}
         </span>
       </span>
 
       <span className="node-label">{node.name}</span>
-
-      {(mastered || learning || isKeystone || isCapstone) && (
-        <span className="node-caption">
-          {mastered ? '已掌握' : learning ? '在练' : isKeystone ? '关键分水岭' : '专精顶峰'}
-        </span>
-      )}
     </button>
   )
 }

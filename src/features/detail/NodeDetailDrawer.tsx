@@ -3,10 +3,9 @@ import { Check, ChevronRight, Circle, CircleDot, Flag, PinOff, Save } from 'luci
 import { Toast } from '../../components/Toast'
 import { Modal } from '../../components/Modal'
 import {
-  getDirectUnlockIds,
-  groups,
+  branches,
+  getChildrenIds,
   nodes,
-  zones,
   type NodeStatus,
   type Progress,
   type SkillNode,
@@ -78,9 +77,8 @@ export function NodeDetailDrawer({
 
   const progress = save.progress[node.id]
   const status: NodeStatus = progress?.status ?? 'idle'
-  const group = groups.find((g) => g.id === node.groupId)
-  const zone = zones.find((z) => z.id === node.zone)
-  const downstream = getDirectUnlockIds(node.id, nodes)
+  const branch = branches.find((b) => b.id === node.branchId)
+  const childrenIds = getChildrenIds(node.id, nodes)
   const pinned = save.destination?.kind === 'node' && save.destination.nodeId === node.id
   const [note, setNote] = useState(progress?.note ?? '')
   const dirty = note.trim() !== (progress?.note ?? '')
@@ -91,16 +89,13 @@ export function NodeDetailDrawer({
       title={node.name}
       onClose={onClose}
       kicker={
-        <div className="drawer-kicker" style={accent(group?.id ?? 'lang-async')}>
+        <div className="drawer-kicker" style={accent(branch?.id ?? 'core')}>
           <i />
-          {zone?.name}
-          <span> / </span>
-          {group?.name}
+          {branch?.name}
         </div>
       }
     >
       <p className="drawer-lead">{node.summary}</p>
-      {group && <p className="drawer-tier-note">{group.tagline}</p>}
 
       <div className="drawer-quick-row">
         <button
@@ -133,19 +128,26 @@ export function NodeDetailDrawer({
       </section>
 
       <section className="detail-section">
-        <h3>在地图里的位置</h3>
-        <h4>前置依赖</h4>
-        {node.prerequisites.length ? (
-          <JumpChips ids={node.prerequisites} progress={save.progress} onOpen={onOpen} />
+        <h3>在树里的位置</h3>
+        <h4>上级节点</h4>
+        {node.parentId ? (
+          <JumpChips ids={[node.parentId]} progress={save.progress} onOpen={onOpen} />
         ) : (
-          <small>这是起点技能，随时可以直接开始。</small>
+          <small>这是整棵技能树的起点。</small>
         )}
 
-        <h4>点亮后通向</h4>
-        {downstream.length ? (
-          <JumpChips ids={downstream} progress={save.progress} onOpen={onOpen} />
+        <h4>向下分支</h4>
+        {childrenIds.length ? (
+          <JumpChips ids={childrenIds} progress={save.progress} onOpen={onOpen} />
         ) : (
-          <small>已经是这条专精路线的顶峰节点。</small>
+          <small>已经是这条分支的叶节点。</small>
+        )}
+
+        {node.relatedIds.length > 0 && (
+          <>
+            <h4>相关联动技能</h4>
+            <JumpChips ids={node.relatedIds} progress={save.progress} onOpen={onOpen} />
+          </>
         )}
       </section>
 
