@@ -1,128 +1,117 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
-import type { AttributeStat, PlayerProfile, QuestItem } from '../types/rpg'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import * as domain from '../domain'
+import type { PresetId, QuestDraft, SaveData } from '../domain'
 
 interface RpgState {
-  profile: PlayerProfile
-  attributes: AttributeStat[]
-  quests: QuestItem[]
-  toggleQuest: (questId: string) => void
-  resetDemo: () => void
+  save: SaveData
+  toast: { id: string; message: string } | null
+  updateProfile(name: string, title: string): boolean
+  checkIn(preset: PresetId, note: string): void
+  toggleQuest(id: string): void
+  toggleMilestone(id: string): void
+  createQuest(draft: QuestDraft): boolean
+  deleteQuest(id: string): void
+  exportJson(): string
+  importJson(json: string): string | null
+  resetDemo(): void
+  dismissToast(): void
 }
-
-const initialProfile: PlayerProfile = {
-  name: 'Player 01',
-  title: '新手村探索者',
-  energy: 75,
-  maxEnergy: 100,
-}
-
-const initialAttributes: AttributeStat[] = [
-  {
-    id: 'core-skill',
-    name: '专业技能',
-    domain: 'career',
-    level: 1,
-    xp: 20,
-    xpToNext: 100,
-    description: '核心职业硬实力与问题解决能力',
-  },
-  {
-    id: 'leverage',
-    name: '杠杆能力',
-    domain: 'career',
-    level: 1,
-    xp: 10,
-    xpToNext: 100,
-    description: '表达沟通、工具提效与结构化思考',
-  },
-  {
-    id: 'recovery',
-    name: '恢复力',
-    domain: 'vitality',
-    level: 1,
-    xp: 35,
-    xpToNext: 100,
-    description: '睡眠节律与日常精力恢复质量',
-  },
-  {
-    id: 'fitness',
-    name: '体能值',
-    domain: 'vitality',
-    level: 1,
-    xp: 15,
-    xpToNext: 100,
-    description: '心肺耐力、力量与身体状态',
-  },
-]
-
-const initialQuests: QuestItem[] = [
-  {
-    id: 'q-1',
-    title: '初始化你的第一个职业主线目标',
-    domain: 'career',
-    attributeId: 'core-skill',
-    kind: 'main',
-    xpReward: 40,
-    completed: false,
-  },
-  {
-    id: 'q-2',
-    title: '今晚在目标时间前放下手机准备入睡',
-    domain: 'vitality',
-    attributeId: 'recovery',
-    kind: 'daily',
-    xpReward: 25,
-    completed: false,
-  },
-]
-
-export const useRpgStore = create<RpgState>()(
-  persist(
-    (set) => ({
-      profile: initialProfile,
-      attributes: initialAttributes,
-      quests: initialQuests,
-
-      toggleQuest: (questId) =>
-        set((state) => {
-          const target = state.quests.find((q) => q.id === questId)
-          if (!target) return state
-
-          const nextCompleted = !target.completed
-          const delta = nextCompleted ? target.xpReward : -target.xpReward
-
-          const attributes = state.attributes.map((attr) => {
-            if (attr.id !== target.attributeId) return attr
-            let xp = attr.xp + delta
-            let level = attr.level
-            while (xp >= attr.xpToNext) {
-              xp -= attr.xpToNext
-              level += 1
-            }
-            while (xp < 0 && level > 1) {
-              level -= 1
-              xp += attr.xpToNext
-            }
-            return { ...attr, level, xp: Math.max(0, xp) }
-          })
-
-          const quests = state.quests.map((q) =>
-            q.id === questId ? { ...q, completed: nextCompleted } : q,
+export function createRpgStore(
+  storage = createJSONStorage<{ save: SaveData }>(() => localStorage),
+  now = () => new Date().toISOString(),
+  id = (): string => crypto.getRandomValues(new Uint32Array(4)).join('-'),
+) {
+  return create<RpgState>()(
+    persist(
+      (set, get) => {
+        function commit(next: SaveData, message: string) {
+          if (next === get().save) return
+          set({ save: next, toast: { id: id(), message } })
+        }
+        function reward(next: SaveData, completed: boolean) {
+          const latest = next.activity[0]
+          const action = latest?.type === 'level-up' ? next.activity[1] : latest
+          const message = latest?.type === 'level-up' ? latest.title + '！' : '已记录'
+          commit(
+            next,
+            completed ? '已撤销，成长记录已同步' : message + '　+' + (action?.xpDelta ?? 0) + ' XP',
           )
-
-          return { attributes, quests }
+        }
+        return {
+          save: domain.createSeed(now()),
+          toast: null,
+          updateProfile(name, title) {
+            if (!domain.shortText(name, 24) || !domain.shortText(title, 40)) return false
+            const state = get().save
+            commit(
+              { ...state, profile: { ...state.profile, name: name.trim(), title: title.trim() } },
+              '角色资料已更新',
+            )
+            return true
+          },
+          checkIn(preset, note) {
+            commit(
+              domain.checkIn(get().save, preset, note, 'checkin:' + id(), now()),
+              '已记录今日状态',
+            )
+          },
+          toggleQuest(key) {
+            const save = get().save
+            reward(
+              domain.toggleQuest(save, key, now()),
+              save.quests.some((q) => q.id === key && q.completed),
+            )
+          },
+          toggleMilestone(key) {
+            const save = get().save
+            reward(
+              domain.toggleMilestone(save, key, now()),
+              save.attributes.some((a) => a.milestones.some((m) => m.id === key && m.completed)),
+            )
+          },
+          createQuest(draft) {
+            const save = get().save
+            const next = domain.createQuest(save, draft, 'custom:' + id(), now())
+            commit(next, '新任务已加入任务板')
+            return next !== save
+          },
+          deleteQuest(key) {
+            commit(domain.deleteQuest(get().save, key), '自定义任务已删除')
+          },
+          exportJson() {
+            return domain.exportSave(get().save)
+          },
+          importJson(json) {
+            const result = domain.importSave(json)
+            if (!result.ok) return result.error
+            commit(result.data, '存档已导入')
+            return null
+          },
+          resetDemo() {
+            commit(domain.createSeed(now()), '已恢复示例存档')
+          },
+          dismissToast() {
+            set({ toast: null })
+          },
+        }
+      },
+      {
+        name: 'life-rpg-storage-v1',
+        version: domain.SCHEMA_VERSION,
+        storage,
+        partialize: ({ save }) => ({ save }),
+        migrate: (raw, version) => ({
+          save:
+            (version === 0 ? domain.migrateLegacy(raw, now()) : undefined) ??
+            domain.createSeed(now()),
         }),
-
-      resetDemo: () =>
-        set({
-          profile: initialProfile,
-          attributes: initialAttributes,
-          quests: initialQuests,
-        }),
-    }),
-    {
-      name: 'life-rpg-storage-v1',
-    },
-  ),
-)
+        merge: (raw, current) => {
+          const result = domain.validateSave(domain.record(raw) ? raw.save : undefined)
+          return result.ok ? { ...current, save: result.data } : current
+        },
+      },
+    ),
+  )
+}
+export const useRpgStore = createRpgStore()

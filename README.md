@@ -1,38 +1,47 @@
-# Life RPG
+# Life RPG · v0.2
 
-把个人成长（**职业发展** + **身体与精力**）可视化、游戏化的 Web 个人面板。
+Life RPG 是一款简体中文的个人成长 Web Demo。打开页面即可用示例角色「林野」体验职业与身体精力两条成长线。进度保存在当前浏览器，无需登录。
 
-## 技术选型
+## 开始体验
 
-- **框架与构建**：Vite + React 19 + TypeScript
-- **样式**：Tailwind CSS v4 (`@tailwindcss/vite`)
-- **状态管理与本地存档**：Zustand + `localStorage` 持久化（后续可平滑扩展到 IndexedDB / 后端 API）
-- **图标**：`lucide-react`
-
-## 目录结构
-
-```text
-life-rpg/
-├── index.html
-├── package.json
-├── vite.config.ts
-├── src/
-│   ├── main.tsx          # 应用入口
-│   ├── App.tsx           # 主界面（当前为最小可运行脚手架）
-│   ├── index.css         # Tailwind v4 入口样式
-│   ├── types/rpg.ts      # 角色、属性、任务领域模型
-│   └── store/useRpgStore.ts  # Zustand 状态与本地存储
-```
-
-## 本地运行
-
-```bash
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-常用脚本：
+打开终端中 Vite 显示的本地地址。生产构建使用 GitHub Pages 项目路径 `/life-rpg/`。运行 `npm run build` 和 `npm run preview` 可在本地检查生产版本。
 
-- `npm run dev`：启动本地开发服务器（默认 `http://localhost:5173`）
-- `npm run typecheck`：TypeScript 类型检查
-- `npm run build`：类型检查 + 生产构建
+- 点击角色名或称号旁的编辑按钮修改资料。角色等级由六项能力的总经验推导。
+- 「今日状态快检」提供三个精力预设和可选备注。低精力时系统优先推荐恢复任务，精力充足时优先主线，也会考虑升级进度和相对落后的能力。
+- 在建议卡直接完成任务，或切换到其他建议。任务板支持领域与类型组合筛选、自定义任务，以及完成和撤销。负精力消耗代表恢复。
+- 选择雷达坐标轴或能力卡片可查看五级里程碑。按实际达成情况勾选，每项奖励 35 XP，可随时撤销。
+- 成长轨迹展示任务、里程碑、升级、状态记录及实际精力变化。删除已完成的自定义任务也会撤销其奖励。
+- 在「存档管理」中导出或导入 JSON，也可确认重置示例。首次载入旧版浏览器存档时会迁移角色资料、经验及原有任务。
+
+## 架构
+
+| 目录 | 职责 |
+| --- | --- |
+| `src/domain/` | 纯 TypeScript 模型、经验曲线、精力状态、建议排序、活动结算、示例数据及存档验证。时间和事件 ID 由调用方传入。 |
+| `src/store/useRpgStore.ts` | Zustand 操作与版本 2 的本地持久化，协调领域函数、存档迁移及短时反馈。 |
+| `src/components/` | SVG 雷达、进度条、奖励标记、原生对话框及提示等可复用组件。 |
+| `src/features/` | 角色 HUD、系统建议、能力里程碑、任务板、状态快检、成长轨迹及存档管理。 |
+| `src/App.tsx` | 组合桌面双栏与移动端单栏页面，管理对话框入口。 |
+| `src/domain/__tests__/`、`src/store/useRpgStore.test.ts` | Vitest 领域单测与持久化、迁移和动作集成测试。 |
+
+每项能力仅保存 `totalXp`。每 100 XP 升一级，0 XP 从 Lv.1 起步。表内进度和角色等级共用这条曲线。精力范围为 0–100，低于 45、45–74、75 以上（含 75）分别对应低电量、平稳续航和状态在线。
+
+任务和里程碑的完成记录关联到具体奖励。撤销时按原顺序重算保留的动作，保留后续快检设置的绝对精力，并更新实际精力增减和升级记录。存档包含版本、角色、六项能力、任务和活动记录。导入和本地恢复时校验嵌套字段、引用和奖励一致性，界面提示不进入存档。
+
+## 验证
+
+```sh
+npm run format
+npm run lint
+npm run format:check
+npm run typecheck
+npm run test
+npm run build
+```
+
+技术栈为 React 19、TypeScript、Vite 6、Tailwind CSS v4、Zustand、Lucide 和 Vitest。GitHub Actions 在部署前执行静态检查、格式检查、类型检查、测试和构建。
