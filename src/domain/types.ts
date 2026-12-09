@@ -1,66 +1,49 @@
-export const SCHEMA_VERSION = 2
-export type LifeDomain = 'career' | 'vitality'
-export type QuestKind = 'main' | 'daily'
-export interface PlayerProfile {
+export type BranchId = 'runtime' | 'system' | 'perf' | 'build' | 'arch' | 'ai'
+export type Tier = 1 | 2 | 3 | 4
+export interface Branch {
+  id: BranchId
   name: string
-  title: string
-  energy: number
+  color: string
 }
-export interface SkillMilestone {
-  id: string
-  targetLevel: number
-  title: string
-  criteria: string
-  completed: boolean
+export interface EntryGuide {
+  steps: [string, string, string, string, string]
+  proofCriteria: string
+  resources: { title: string; url: string }[]
 }
-export interface AttributeStat {
+export interface SkillNode {
   id: string
+  branchId: BranchId
+  tier: Tier
   name: string
-  domain: LifeDomain
-  description: string
-  totalXp: number
-  milestones: SkillMilestone[]
+  summary: string
+  prerequisites: string[]
+  entryGuide?: EntryGuide
+  proofHint: string
 }
-export interface QuestDraft {
-  title: string
-  attributeId: string
-  kind: QuestKind
-  xpReward: number
-  energyCost: number
-}
-export interface QuestItem extends QuestDraft {
+export interface Chapter {
   id: string
-  domain: LifeDomain
-  custom: boolean
-  completed: boolean
-  createdAt: string
-  completedAt?: string
-}
-interface EventBase {
-  id: string
-  at: string
+  order: number
   title: string
-  xpDelta: number
-  energyDelta: number
+  subtitle: string
+  horizon: string
+  identityShift: string
+  bossChallenge: string
+  proofSummary: string
+  targetNodeIds: string[]
 }
-export type ActivityEvent = EventBase &
-  (
-    | { type: 'quest' | 'milestone'; sourceId: string; attributeId: string }
-    | { type: 'level-up'; sourceId: string; attributeId: string; level: number }
-    | { type: 'checkin'; energy: number; note: string }
-  )
+export type Destination =
+  { kind: 'chapter'; chapterId: string } | { kind: 'node'; nodeId: string } | null
+export type Steps = [boolean, boolean, boolean, boolean, boolean]
+export interface NodeProgress {
+  steps?: Steps
+  evidence: string
+  unlocked: boolean
+  unlockedAt?: string
+  updatedAt?: string
+}
+export type Progress = Partial<Record<string, NodeProgress>>
 export interface SaveData {
-  schemaVersion: typeof SCHEMA_VERSION
-  profile: PlayerProfile
-  startingEnergy: number
-  attributes: AttributeStat[]
-  quests: QuestItem[]
-  activity: ActivityEvent[]
+  schemaVersion: 3
+  progress: Progress
+  destination: Destination
 }
-export interface Recommendation {
-  questId: string
-  headline: string
-  reason: string
-  tag: string
-}
-export type SaveResult = { ok: true; data: SaveData } | { ok: false; error: string }

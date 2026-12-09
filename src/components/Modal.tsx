@@ -4,20 +4,30 @@ export function Modal({
   title,
   onClose,
   children,
+  drawer = false,
+  kicker,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
+  drawer?: boolean
+  kicker?: ReactNode
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
+  const ref = useRef<HTMLDialogElement>(null),
+    titleId = useId()
   useEffect(() => {
-    const el = ref.current
+    const el = ref.current,
+      overflow = document.body.style.overflow
     el?.showModal()
-    return () => el?.close()
+    document.body.style.overflow = 'hidden'
+    return () => {
+      el?.close()
+      document.body.style.overflow = overflow
+    }
   }, [])
   return (
     <dialog
+      className={drawer ? 'drawer' : 'modal'}
       ref={ref}
       aria-labelledby={titleId}
       onCancel={onClose}
@@ -34,9 +44,12 @@ export function Modal({
         }
       }}
     >
-      <div className="section-head">
-        <h2 id={titleId}>{title}</h2>
-        <button className="icon-button" onClick={onClose} aria-label="关闭">
+      <div className="dialog-head">
+        <div>
+          {kicker}
+          <h2 id={titleId}>{title}</h2>
+        </div>
+        <button autoFocus className="icon-button" onClick={onClose} aria-label="关闭">
           <X size={18} />
         </button>
       </div>

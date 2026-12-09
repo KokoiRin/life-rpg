@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { Download, Upload, RotateCcw } from 'lucide-react'
+import { Toast } from '../../components/Toast'
 import { Modal } from '../../components/Modal'
-import { useRpgStore } from '../../store/useRpgStore'
+import { useSkillTreeStore } from '../../store/useSkillTreeStore'
 export function SaveSettings({ onClose }: { onClose: () => void }) {
-  const { exportJson, importJson, resetDemo } = useRpgStore()
-  const [reset, setReset] = useState(false),
+  const { exportJson, importJson, reset, toast, dismissToast } = useSkillTreeStore()
+  const [confirmReset, setReset] = useState(false),
     [error, setError] = useState('')
   function download() {
     const url = URL.createObjectURL(new Blob([exportJson()], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = 'life-rpg-v02.json'
+    link.download = 'life-rpg-v03.json'
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -46,14 +47,14 @@ export function SaveSettings({ onClose }: { onClose: () => void }) {
           {error}
         </p>
       )}
-      {reset ? (
+      {confirmReset ? (
         <div className="reset-confirm">
-          <p>恢复示例后，当前进度将被替换。</p>
+          <p>重置会清除本机的步骤、证据和目标。</p>
           <div className="form-actions">
             <button
               className="quiet-button"
               onClick={() => {
-                resetDemo()
+                reset()
                 onClose()
               }}
             >
@@ -67,9 +68,10 @@ export function SaveSettings({ onClose }: { onClose: () => void }) {
       ) : (
         <button className="setting-row reset" onClick={() => setReset(true)}>
           <RotateCcw size={16} />
-          重置 Demo
+          重置进度
         </button>
       )}
+      <Toast toast={toast} dismiss={dismissToast} />
     </Modal>
   )
 }
