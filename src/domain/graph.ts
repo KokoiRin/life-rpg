@@ -1,115 +1,127 @@
-import type { Branch, Chapter, Destination, Progress, SkillNode } from './types'
-import { stepNames } from './catalog'
+import type { Branch, CareerStage, Destination, Progress, SkillNode } from './types'
+
 export function validateCatalog(
-  branches: Branch[],
-  nodes: SkillNode[],
-  chapters: Chapter[],
+  branches: readonly Branch[],
+  nodes: readonly SkillNode[],
+  stages: readonly CareerStage[],
 ): string[] {
   const errors: string[] = []
   const allIds = new Set<string>()
-  for (const { id } of [...branches, ...nodes, ...chapters]) {
+  for (const { id } of [...branches, ...nodes, ...stages]) {
     if (allIds.has(id)) errors.push('Duplicate ID: ' + id)
     allIds.add(id)
   }
-  const known = new Map(nodes.map((n) => [n.id, n]))
-  const branchIds = new Set(branches.map((b) => b.id))
-  for (const n of nodes) {
-    if (!branchIds.has(n.branchId)) errors.push('Unknown branch: ' + n.branchId)
-    for (const id of n.prerequisites) if (!known.has(id)) errors.push('Unknown prerequisite: ' + id)
+
+  const known = new Map(nodes.map((node) => [node.id, node]))
+  const branchIds = new Set(branches.map((branch) => branch.id))
+  for (const node of nodes) {
+    if (!branchIds.has(node.branchId)) errors.push('Unknown branch: ' + node.branchId)
+    for (const id of node.prerequisites) {
+      if (!known.has(id)) errors.push('Unknown prerequisite: ' + id)
+    }
   }
-  for (const c of chapters)
-    for (const id of c.targetNodeIds) if (!known.has(id)) errors.push('Unknown target: ' + id)
-  const visiting = new Set<string>(),
-    done = new Set<string>()
+  for (const stage of stages) {
+    for (const id of stage.targetNodeIds) {
+      if (!known.has(id)) errors.push('Unknown target: ' + id)
+    }
+  }
+
+  const visiting = new Set<string>()
+  const visited = new Set<string>()
   function visit(id: string) {
     if (visiting.has(id)) {
       errors.push('Cycle at ' + id)
       return
     }
-    if (done.has(id)) return
+    if (visited.has(id)) return
+
     visiting.add(id)
     known.get(id)?.prerequisites.forEach(visit)
     visiting.delete(id)
-    done.add(id)
+    visited.add(id)
   }
-  nodes.forEach((n) => visit(n.id))
+  nodes.forEach((node) => visit(node.id))
   return errors
 }
-export function getAncestorIds(targetIds: string[], nodes: SkillNode[]): Set<string> {
-  const known = new Map(nodes.map((n) => [n.id, n]))
-  const found = new Set<string>()
+
+export function getAncestorIds(
+  targetIds: readonly string[],
+  nodes: readonly SkillNode[],
+): Set<string> {
+  const known = new Map(nodes.map((node) => [node.id, node]))
+  const ancestors = new Set<string>()
   function visit(id: string) {
-    for (const p of known.get(id)?.prerequisites ?? [])
-      if (!found.has(p)) {
-        found.add(p)
-        visit(p)
+    for (const prerequisite of known.get(id)?.prerequisites ?? []) {
+      if (known.has(prerequisite) && !ancestors.has(prerequisite)) {
+        ancestors.add(prerequisite)
+        visit(prerequisite)
       }
+    }
   }
   targetIds.forEach(visit)
-  return found
+  return ancestors
 }
-export function getDirectUnlockIds(nodeId: string, nodes: SkillNode[]) {
-  return nodes.filter((n) => n.prerequisites.includes(nodeId)).map((n) => n.id)
+
+export function getDirectUnlockIds(nodeId: string, nodes: readonly SkillNode[]): string[] {
+  return nodes.filter((node) => node.prerequisites.includes(nodeId)).map((node) => node.id)
 }
+
 export function computeNavigationPlan(
   destination: Destination,
-  nodes: SkillNode[],
-  chapters: Chapter[],
+  nodes: readonly SkillNode[],
+  stages: readonly CareerStage[],
   progress: Progress,
 ) {
   const targets =
     destination?.kind === 'node'
-      ? nodes.filter((n) => n.id === destination.nodeId).map((n) => n.id)
-      : (chapters.find((c) => destination?.kind === 'chapter' && c.id === destination.chapterId)
-          ?.targetNodeIds ?? [])
-  const highlightedNodeIds = new Set([...targets, ...getAncestorIds(targets, nodes)])
-  const path = nodes.filter((n) => highlightedNodeIds.has(n.id))
+      ? [destination.nodeId]
+      : (stages.find((stage) => stage.id === destination?.stageId)?.targetNodeIds ?? [])
+  const pathIds = new Set([...targets, ...getAncestorIds(targets, nodes)])
+  const path = nodes.filter((node) => pathIds.has(node.id))
+  const highlightedNodeIds = new Set(path.map((node) => node.id))
   const highlightedEdgeKeys = new Set(
-    path.flatMap((n) => n.prerequisites.map((p) => p + '->' + n.id)),
+    path.flatMap((node) =>
+      node.prerequisites
+        .filter((id) => highlightedNodeIds.has(id))
+        .map((id) => id + '->' + node.id),
+    ),
   )
-  const remaining = path.filter((n) => !progress[n.id]?.unlocked)
-  const frontier = remaining.filter((n) => n.prerequisites.every((id) => progress[id]?.unlocked))
-  const next = frontier[0]
-  let nextStepHint = destination ? '路径已全部点亮' : '选择章节或节点设为目标'
-  if (next) {
-    const index = next.entryGuide?.steps.findIndex((_, i) => !progress[next.id]?.steps?.[i]) ?? -1
-    const action = index >= 0 ? 'P' + index + ' ' + stepNames[index] : '补充证据点亮 T' + next.tier
-    nextStepHint = next.name + ' · ' + action
-  }
+  const isMastered = (id: string) => progress[id]?.status === 'mastered'
+  const remaining = path.filter((node) => !isMastered(node.id))
+  const frontier = remaining.filter((node) => node.prerequisites.every(isMastered))
+
+  let nextStepHint = '选一个阶段或技能，看看可以从哪里开始'
+  if (frontier[0]) nextStepHint = '先看看「' + frontier[0].name + '」'
+  else if (path.length && !remaining.length) nextStepHint = '这条路上的节点都已掌握'
+  else if (path.length) nextStepHint = '可以回头看看这条路的前置技能'
+
   return {
     highlightedNodeIds,
     highlightedEdgeKeys,
+    masteredCount: path.length - remaining.length,
     remainingCount: remaining.length,
-    frontierNodeIds: frontier.map((n) => n.id),
+    frontierNodeIds: frontier.map((node) => node.id),
     nextStepHint,
   }
 }
+
 export type NavigationPlan = ReturnType<typeof computeNavigationPlan>
+
 export function computeProgressSummary(
-  nodes: SkillNode[],
-  chapters: Chapter[],
+  nodes: readonly SkillNode[],
+  stages: readonly CareerStage[],
   progress: Progress,
 ) {
-  const entries = nodes.filter((n) => n.entryGuide)
-  const unlocked = nodes.filter((n) => progress[n.id]?.unlocked)
-  const touched = nodes.filter((n) => {
-    const p = progress[n.id]
-    return p && (p.unlocked || p.evidence.trim() || p.steps?.some(Boolean))
-  })
-  const activeChapter =
-    chapters.find((c) => c.targetNodeIds.some((id) => !progress[id]?.unlocked)) ?? chapters.at(-1)
+  const masteredIds = new Set(
+    nodes.filter((node) => progress[node.id]?.status === 'mastered').map((node) => node.id),
+  )
+  const activeStage =
+    stages.find((stage) => stage.targetNodeIds.some((id) => !masteredIds.has(id))) ?? stages.at(-1)
+
   return {
-    entryCount: entries.length,
-    unlockedEntries: unlocked.filter((n) => n.entryGuide).length,
     nodeCount: nodes.length,
-    unlockedNodes: unlocked.length,
-    stepCount: entries.length * 5,
-    completedSteps: entries.reduce(
-      (sum, n) => sum + (progress[n.id]?.steps?.filter(Boolean).length ?? 0),
-      0,
-    ),
-    branchCount: new Set(nodes.map((n) => n.branchId)).size,
-    touchedBranches: new Set(touched.map((n) => n.branchId)).size,
-    activeChapter,
+    masteredCount: masteredIds.size,
+    learningCount: nodes.filter((node) => progress[node.id]?.status === 'learning').length,
+    activeStage,
   }
 }

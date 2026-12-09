@@ -4,100 +4,87 @@ import {
   emptySave,
   exportSave,
   importSave,
-  newProgress,
   nodes,
-  recordProof,
   restoreSave,
+  SCHEMA_VERSION,
+  setNote,
+  setStatus,
   storageKey,
-  toggleStep,
-  undoUnlock,
   validDestination,
   type Destination,
   type NodeProgress,
+  type NodeStatus,
   type SaveData,
 } from '../domain'
+
 interface SkillTreeStore {
   save: SaveData
   toast: { id: string; message: string } | null
-  pinDestination: (target: NonNullable<Destination>) => void
+  setNodeStatus: (id: string, status: NodeStatus) => void
+  setNodeNote: (id: string, note: string) => void
+  pinDestination: (destination: NonNullable<Destination>) => void
   clearDestination: () => void
-  toggleStep: (id: string, index: number) => void
-  saveEvidence: (id: string, evidence: string) => string | null
-  unlockNode: (id: string, evidence: string) => string | null
-  undoNode: (id: string) => void
   exportJson: () => string
   importJson: (json: string) => string | null
   reset: () => void
   dismissToast: () => void
 }
+
 type Persisted = { save: SaveData }
+
+const statusLabels: Record<NodeStatus, string> = {
+  idle: '未接触',
+  learning: '在练',
+  mastered: '已掌握',
+}
+
 export function createSkillTreeStore(
   storage: PersistStorage<Persisted> | undefined = createJSONStorage(() => localStorage),
   now = () => new Date().toISOString(),
 ) {
   let noticeId = 0
   const notice = (message: string) => ({ id: String(++noticeId), message })
+
   return create<SkillTreeStore>()(
     persist(
       (set, get) => {
-        function put(id: string, progress: NodeProgress, message: string) {
-          set((s) => ({
-            save: { ...s.save, progress: { ...s.save.progress, [id]: progress } },
+        function updateNode(
+          id: string,
+          update: (current: NodeProgress | undefined) => NodeProgress,
+          message: string,
+        ) {
+          if (!nodes.some((node) => node.id === id)) return
+          set(({ save }) => ({
+            save: { ...save, progress: { ...save.progress, [id]: update(save.progress[id]) } },
             toast: notice(message),
           }))
         }
+
         return {
           save: emptySave(),
           toast: null,
-          pinDestination(target) {
-            if (validDestination(target))
-              set((s) => ({
-                save: { ...s.save, destination: target },
-                toast: notice('已设为北极星目标'),
-              }))
+          setNodeStatus(id, status) {
+            updateNode(
+              id,
+              (current) => setStatus(current, status, now()),
+              '已标记为' + statusLabels[status],
+            )
           },
-          clearDestination() {
-            set((s) => ({
-              save: { ...s.save, destination: null },
-              toast: notice('已清除目标聚焦'),
+          setNodeNote(id, note) {
+            updateNode(id, (current) => setNote(current, note, now()), '已保存笔记')
+          },
+          pinDestination(destination) {
+            if (!destination || !validDestination(destination)) return
+            set(({ save }) => ({
+              save: { ...save, destination: { ...destination } },
+              toast: notice('已设为目标'),
             }))
           },
-          toggleStep(id, index) {
-            const n = nodes.find((n) => n.id === id)
-            if (!n) return
-            const current = get().save.progress[id] ?? newProgress(n)
-            const next = toggleStep(n, current, index, now())
-            if (next !== current)
-              put(
-                id,
-                next,
-                next.steps?.[index]
-                  ? '已完成 P' + index
-                  : current.unlocked
-                    ? '已取消步骤并撤销点亮'
-                    : '已取消 P' + index,
-              )
-          },
-          saveEvidence(id, evidence) {
-            const n = nodes.find((n) => n.id === id)
-            if (!n) return '节点不存在。'
-            const current = get().save.progress[id] ?? newProgress(n)
-            if (current.unlocked) return get().unlockNode(id, evidence)
-            put(id, { ...current, evidence: evidence.trim(), updatedAt: now() }, '已保存证据草稿')
-            return null
-          },
-          unlockNode(id, evidence) {
-            const n = nodes.find((n) => n.id === id)
-            if (!n) return '节点不存在。'
-            const current = get().save.progress[id] ?? newProgress(n)
-            const next = recordProof(n, current, evidence, now())
-            if (typeof next === 'string') return next
-            put(id, next, current.unlocked ? '已更新证据' : '已用证据点亮「' + n.name + '」')
-            return null
-          },
-          undoNode(id) {
-            const p = get().save.progress[id]
-            if (p?.unlocked) put(id, undoUnlock(p, now()), '已撤销点亮，保留步骤与证据')
+          clearDestination() {
+            set(({ save }) => ({
+              save: { ...save, destination: null },
+              toast: notice('已清除目标'),
+            }))
           },
           exportJson() {
             const json = exportSave(get().save)
@@ -120,7 +107,7 @@ export function createSkillTreeStore(
       },
       {
         name: storageKey,
-        version: 3,
+        version: SCHEMA_VERSION,
         storage,
         partialize: ({ save }) => ({ save }),
         migrate: () => ({ save: emptySave() }),
@@ -134,4 +121,5 @@ export function createSkillTreeStore(
     ),
   )
 }
+
 export const useSkillTreeStore = createSkillTreeStore()

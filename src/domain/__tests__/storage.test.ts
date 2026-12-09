@@ -1,61 +1,109 @@
 import { expect, it } from 'vitest'
-import { emptySave, exportSave, importSave, restoreSave, validateSave, type SaveData } from '..'
+import {
+  emptySave,
+  exportSave,
+  importSave,
+  restoreSave,
+  SCHEMA_VERSION,
+  storageKey,
+  type Destination,
+  type SaveData,
+} from '..'
+
 const example: SaveData = {
-  ...emptySave(),
-  destination: { kind: 'node', nodeId: 'binder' },
+  schemaVersion: 4,
+  destination: { kind: 'node', nodeId: 'runtime-memory' },
   progress: {
-    binder: {
-      unlocked: true,
-      evidence: '交付接口重连测试与运行日志',
-      unlockedAt: '2026-01-01T00:00:00Z',
-    },
-    components: { steps: [true, false, true, false, false], evidence: '草稿', unlocked: false },
+    'runtime-memory': { status: 'mastered', note: '', updatedAt: '2026-01-01T00:00:00Z' },
+    'kotlin-core': { status: 'learning', note: '练习用密封类描述加载状态' },
+    'ai-workflow': { status: 'idle', note: '记录验收方式' },
   },
 }
-it('round-trips portable v3 JSON, including unsorted entry steps and an experienced unlock', () => {
-  expect(importSave(exportSave(example))).toEqual({ ok: true, save: example })
-  expect(restoreSave(example)).toEqual(example)
+
+it('creates fresh defaults for the versioned v4 storage key', () => {
+  expect(SCHEMA_VERSION).toBe(4)
+  expect(storageKey).toBe('life-rpg-skill-tree-v4')
+  const save = emptySave()
+  expect(save).toEqual({ schemaVersion: 4, progress: {}, destination: null })
+  expect(save.progress).not.toBe(emptySave().progress)
 })
-it.each(['[', 'null', '{}', '{"schemaVersion":2}', '{"schemaVersion":99}'])(
-  'rejects malformed or legacy import %s',
-  (input) => {
-    expect(importSave(input).ok).toBe(false)
-  },
-)
+
+const destinations: Destination[] = [
+  null,
+  example.destination,
+  { kind: 'stage', stageId: 'stage-4' },
+]
+it.each(destinations)('round-trips sparse progress with destination %j', (destination) => {
+  const save = { ...example, destination }
+  expect(importSave(exportSave(save))).toEqual({ ok: true, save })
+  expect(restoreSave(save)).toEqual(save)
+})
+
+it('normalizes notes on import and restore while preserving whole Unicode code points', () => {
+  const untrimmed = {
+    ...example,
+    progress: {
+      'kotlin-core': { status: 'learning', note: '  ' + '🌱'.repeat(501) + '  ' },
+      'ai-workflow': { status: 'idle', note: ' \n\t ' },
+      'list-ui': { status: 'mastered', note: '字'.repeat(499) + '  下一步' },
+    },
+  }
+  const save = {
+    ...example,
+    progress: {
+      'kotlin-core': { status: 'learning', note: '🌱'.repeat(500) },
+      'ai-workflow': { status: 'idle', note: '' },
+      'list-ui': { status: 'mastered', note: '字'.repeat(499) },
+    },
+  }
+  expect(importSave(JSON.stringify(untrimmed))).toEqual({ ok: true, save })
+  expect(restoreSave(untrimmed)).toEqual(save)
+})
+
+it('distinguishes malformed JSON from unsupported save versions', () => {
+  expect(importSave('{')).toEqual({ ok: false, error: expect.stringContaining('JSON') })
+  for (const input of ['null', '{}', '{"schemaVersion":3}', '{"schemaVersion":5}']) {
+    expect(importSave(input)).toEqual({ ok: false, error: expect.stringContaining('版本') })
+  }
+})
+
 it.each([
   undefined,
-  { schemaVersion: 2, quests: [] },
-  { schemaVersion: 4 },
   [],
+  { ...example, schemaVersion: 3 },
+  { ...example, schemaVersion: '4' },
+  { schemaVersion: 4 },
   { ...example, progress: [] },
-  { ...example, destination: { kind: 'chapter', chapterId: 'ch-9' } },
+  { ...example, destination: { kind: 'stage', stageId: 'stage-9' } },
   { ...example, destination: { kind: 'node', nodeId: 'missing' } },
-  { ...example, destination: { kind: 'node', nodeId: 'binder', chapterId: 'ch-1' } },
-  { ...example, progress: { ghost: { unlocked: false, evidence: '' } } },
+  { ...example, destination: { kind: 'chapter', chapterId: 'ch-1' } },
+  { ...example, destination: { kind: 'node', nodeId: 'kotlin-core', stageId: 'stage-1' } },
+  { ...example, progress: { ghost: { status: 'idle', note: '' } } },
   { ...example, extra: true },
-])('falls back safely when hydration data is incompatible', (input) => {
-  expect(restoreSave(input)).toEqual(emptySave())
+])('falls back to an empty save for incompatible data %#', (value) => {
+  expect(restoreSave(value)).toEqual(emptySave())
 })
+
 it.each([
-  ['components', { evidence: '足够长的项目复测证据', unlocked: true }],
-  [
-    'components',
-    { evidence: '足够长的项目复测证据', unlocked: true, steps: [true, true, false, true, true] },
-  ],
-  ['components', { evidence: '', unlocked: false, steps: [true, false] }],
-  ['components', { evidence: '', unlocked: false, steps: [true, true, true, true, 1] }],
-  ['binder', { evidence: '   短   ', unlocked: true }],
-  ['binder', { evidence: '', unlocked: false, steps: [false, false, false, false, false] }],
-  ['binder', { evidence: 3, unlocked: false }],
-  ['binder', { evidence: '', unlocked: 1 }],
-  ['binder', { evidence: '', unlocked: false, updatedAt: 'yesterday' }],
-  ['binder', { evidence: '', unlocked: false, unlockedAt: '2026-01-01T00:00:00Z' }],
-  ['binder', { evidence: '', unlocked: false, typo: true }],
-] as const)('rejects inconsistent progress for %s', (id, value) => {
-  expect(validateSave({ ...example, progress: { [id]: value } }).ok).toBe(false)
+  null,
+  [],
+  { status: 'done', note: '' },
+  { status: 'learning' },
+  { note: '' },
+  { status: 'idle', note: null },
+  { status: 'learning', note: '', updatedAt: 'yesterday' },
+  { status: 'idle', note: '', updatedAt: null },
+  { status: 'mastered', note: '', unlocked: true },
+])('rejects invalid progress without returning partial data %#', (entry) => {
+  const value = { ...example, progress: { ...example.progress, 'list-ui': entry } }
+  expect(importSave(JSON.stringify(value))).toEqual({
+    ok: false,
+    error: expect.stringContaining('list-ui'),
+  })
+  expect(restoreSave(value)).toEqual(emptySave())
 })
-it('rejects prototype names as skill IDs', () => {
-  expect(importSave('{"schemaVersion":3,"destination":null,"progress":{"__proto__":{}}}').ok).toBe(
-    false,
-  )
+
+it.each(['__proto__', 'constructor', 'toString'])('rejects %s as a skill ID', (id) => {
+  const value = { ...example, progress: { [id]: { status: 'idle', note: '' } } }
+  expect(importSave(JSON.stringify(value)).ok).toBe(false)
 })

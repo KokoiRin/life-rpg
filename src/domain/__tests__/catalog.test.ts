@@ -1,79 +1,131 @@
 import { describe, expect, it } from 'vitest'
-import { branches, chapters, nodes, validateCatalog } from '..'
-describe('career catalog', () => {
-  it('binds exactly 38 skills to six branches and six complete chapters', () => {
-    expect(branches.map((b) => b.id)).toEqual(['runtime', 'system', 'perf', 'build', 'arch', 'ai'])
-    expect(nodes).toHaveLength(38)
-    expect(validateCatalog(branches, nodes, chapters)).toEqual([])
-    for (const branch of branches)
-      expect(new Set(nodes.filter((n) => n.branchId === branch.id).map((n) => n.tier))).toEqual(
-        new Set([1, 2, 3, 4]),
+import { branches, nodes, stages, tierNames, tiers, validateCatalog } from '..'
+
+describe('v0.4 career catalog', () => {
+  it('has five branches with exactly one node in each tier and the specified prerequisites', () => {
+    expect(branches).toEqual([
+      { id: 'runtime', name: '语言与异步', color: '#109c7b' },
+      { id: 'ui', name: 'UI 与交互', color: '#2b7de9' },
+      { id: 'stability', name: '数据与稳定', color: '#e67332' },
+      { id: 'arch', name: '架构与多端', color: '#df558c' },
+      { id: 'leverage', name: '效率与杠杆', color: '#d4941a' },
+    ])
+    expect(nodes).toHaveLength(20)
+    expect(tiers).toEqual([1, 2, 3, 4])
+    expect(Object.values(tierNames)).toEqual(['起步根基', '独当一面', '系统纵深', '引领演进'])
+    for (const { id } of branches) {
+      expect(nodes.filter((node) => node.branchId === id).map((node) => node.tier)).toEqual(tiers)
+    }
+    expect(Object.fromEntries(nodes.map((node) => [node.id, node.prerequisites]))).toEqual({
+      'kotlin-core': [],
+      'coroutines-flow': ['kotlin-core'],
+      'concurrency-model': ['coroutines-flow'],
+      'runtime-memory': ['concurrency-model'],
+      'lifecycle-state': [],
+      'list-ui': ['lifecycle-state', 'kotlin-core'],
+      'render-jank': ['list-ui'],
+      'design-motion': ['render-jank'],
+      'network-cache': [],
+      'local-storage': ['network-cache', 'coroutines-flow'],
+      'profiling-debug': ['lifecycle-state', 'network-cache'],
+      'crash-stability': ['profiling-debug', 'runtime-memory'],
+      'app-architecture': [],
+      'modular-build': ['app-architecture'],
+      'kmp-multiplatform': ['coroutines-flow', 'modular-build'],
+      'arch-evolution': ['kmp-multiplatform', 'modular-build'],
+      'ai-workflow': [],
+      'testing-delivery': ['ai-workflow', 'app-architecture'],
+      'tech-expression': ['testing-delivery'],
+      'direction-owner': ['tech-expression', 'arch-evolution'],
+    })
+    for (const { name, summary } of nodes) {
+      expect(name.trim()).toBeTruthy()
+      expect(summary.trim()).toBeTruthy()
+    }
+  })
+
+  it('defines five ordered stages with the specified targets and readable copy', () => {
+    expect(
+      stages.map(({ id, order, title, targetNodeIds }) => [id, order, title, targetNodeIds]),
+    ).toEqual([
+      [
+        'stage-1',
+        1,
+        '站稳脚跟',
+        ['kotlin-core', 'lifecycle-state', 'network-cache', 'app-architecture'],
+      ],
+      [
+        'stage-2',
+        2,
+        '独当一面',
+        ['coroutines-flow', 'list-ui', 'local-storage', 'testing-delivery'],
+      ],
+      [
+        'stage-3',
+        3,
+        '驾驭复杂',
+        ['concurrency-model', 'render-jank', 'profiling-debug', 'modular-build'],
+      ],
+      [
+        'stage-4',
+        4,
+        '架构破局',
+        ['kmp-multiplatform', 'arch-evolution', 'crash-stability', 'tech-expression'],
+      ],
+      ['stage-5', 5, '引领方向', ['runtime-memory', 'design-motion', 'direction-owner']],
+    ])
+    for (const { subtitle, vision } of stages) {
+      expect(subtitle.trim()).toBeTruthy()
+      expect(vision.trim()).toBeTruthy()
+    }
+  })
+
+  it('has global ID uniqueness, valid references, and no DAG cycles', () => {
+    const ids = [...branches, ...nodes, ...stages].map(({ id }) => id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(validateCatalog(branches, nodes, stages)).toEqual([])
+  })
+
+  it('reports duplicate IDs, including IDs reused across collections', () => {
+    const duplicates = validateCatalog(
+      [...branches, ...branches.slice(0, 1)],
+      [...nodes, ...nodes.slice(0, 1)],
+      [
+        ...stages,
+        ...stages.slice(0, 1),
+        ...stages.slice(0, 1).map((stage) => ({ ...stage, id: 'ui' })),
+      ],
+    )
+    expect(duplicates).toEqual([
+      'Duplicate ID: runtime',
+      'Duplicate ID: kotlin-core',
+      'Duplicate ID: stage-1',
+      'Duplicate ID: ui',
+    ])
+  })
+
+  it('reports missing branches, prerequisites, and stage targets', () => {
+    const errors = validateCatalog(
+      branches.filter(({ id }) => id !== 'ui'),
+      nodes.slice(1),
+      stages,
+    )
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        'Unknown branch: ui',
+        'Unknown prerequisite: kotlin-core',
+        'Unknown target: kotlin-core',
+      ]),
+    )
+  })
+
+  it.each(['kotlin-core', 'concurrency-model'])(
+    'detects a loop through %s without stage targets',
+    (prerequisite) => {
+      const cyclicNodes = nodes.map((node) =>
+        node.id === 'kotlin-core' ? { ...node, prerequisites: [prerequisite] } : node,
       )
-    expect(chapters.map((c) => c.order)).toEqual([1, 2, 3, 4, 5, 6])
-    for (const c of chapters) {
-      expect(c.targetNodeIds.length).toBeGreaterThan(0)
-      for (const v of [
-        c.title,
-        c.subtitle,
-        c.horizon,
-        c.identityShift,
-        c.bossChallenge,
-        c.proofSummary,
-      ])
-        expect(v.trim()).toBeTruthy()
-    }
-    for (const n of nodes) {
-      expect(n.summary.trim()).toBeTruthy()
-      expect(n.proofHint.trim()).toBeTruthy()
-      expect(new Set(n.prerequisites).size).toBe(n.prerequisites.length)
-    }
-  })
-  it('provides a specific five-step guide and three distinct official references for each entry', () => {
-    const entries = nodes.filter((n) => n.entryGuide)
-    expect(entries.map((n) => n.id)).toEqual([
-      'kt-core',
-      'jvm-mem',
-      'components',
-      'profiling',
-      'gradle',
-      'arch-pattern',
-      'ai-dev',
-    ])
-    for (const n of nodes) expect(!!n.entryGuide).toBe(n.tier === 1)
-    for (const { entryGuide: g, prerequisites } of entries) {
-      expect(prerequisites).toEqual([])
-      expect(new Set(g?.steps).size).toBe(5)
-      expect(g?.steps.every((s) => s.trim().length > 8)).toBe(true)
-      expect(g?.proofCriteria).toBeTruthy()
-      expect(new Set(g?.resources.map((r) => r.url)).size).toBe(3)
-      for (const r of g?.resources ?? []) {
-        expect(r.title).toBeTruthy()
-        expect(r.url).toMatch(
-          /^https:\/\/(kotlinlang\.org|developer\.android\.com|source\.android\.com|perfetto\.dev|docs\.gradle\.org|docs\.github\.com|google\.github\.io)\//,
-        )
-      }
-    }
-  })
-  it('detects duplicate IDs in every collection and rejects broken bindings', () => {
-    for (const errors of [
-      validateCatalog([...branches, branches[0]], nodes, chapters),
-      validateCatalog(branches, [...nodes, nodes[0]], chapters),
-      validateCatalog(branches, nodes, [...chapters, chapters[0]]),
-    ])
-      expect(errors.join()).toContain('Duplicate')
-    expect(validateCatalog(branches.slice(1), nodes, chapters).join()).toContain('Unknown branch')
-    const errors = validateCatalog(branches, nodes.slice(1), chapters).join()
-    expect(errors).toContain('Unknown prerequisite')
-    expect(errors).toContain('Unknown target')
-  })
-  it('rejects self-loops and multi-node cycles even outside chapter targets', () => {
-    for (const p of ['kt-core', 'ndk-native'])
-      expect(
-        validateCatalog(
-          branches,
-          [{ ...nodes[0], prerequisites: [p] }, ...nodes.slice(1)],
-          [],
-        ).join(),
-      ).toContain('Cycle')
-  })
+      expect(validateCatalog(branches, cyclicNodes, [])).toContain('Cycle at kotlin-core')
+    },
+  )
 })
